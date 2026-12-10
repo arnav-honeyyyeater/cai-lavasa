@@ -55,5 +55,6 @@ redesign-stage/scrape-data/
 
 .vercel
 supabase/.temp/
+.supabase-secrets.local.txt
 
 .vercel
