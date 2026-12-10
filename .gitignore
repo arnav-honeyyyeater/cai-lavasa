@@ -52,3 +52,6 @@ qa/
 redesign-stage/reference-copy/
 redesign-stage/photo-grade/
 redesign-stage/scrape-data/
+
+.vercel
+supabase/.temp/
