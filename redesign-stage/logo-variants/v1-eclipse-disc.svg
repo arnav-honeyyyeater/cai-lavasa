@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 165" role="img" aria-label="CAI logo variant">
+  <circle cx="130" cy="80" r="72" fill="none" stroke="#B69143" stroke-width="3" stroke-dasharray="2 7"/>
+  <circle cx="130" cy="80" r="64" fill="#00001C"/>
+  <g transform="translate(69,48) scale(0.42)">
+  <path d="M96 22 A54 54 0 0 0 96 130 Z" fill="#2E6FB7"/>
+  <path d="M158 26 L208 130 L108 130 Z" fill="#B69143"/>
+  <rect x="222" y="26" width="24" height="24" fill="#B69143"/>
+  <rect x="222" y="62" width="24" height="68" fill="#B69143"/></g>
+  <circle cx="202" cy="34" r="6" fill="#B69143"/></svg>

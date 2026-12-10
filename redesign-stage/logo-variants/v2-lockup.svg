@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 222" role="img" aria-label="CAI logo variant">
+  <g transform="translate(63,-4) scale(0.95)">
+  <path d="M96 22 A54 54 0 0 0 96 130 Z" fill="#0B2F5F"/>
+  <path d="M158 26 L208 130 L108 130 Z" fill="#B69143"/>
+  <rect x="222" y="26" width="24" height="24" fill="#B69143"/>
+  <rect x="222" y="62" width="24" height="68" fill="#B69143"/></g>
+  <text x="180" y="152" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" fill="#0B2F5F">CENTRE <tspan font-style="italic" font-weight="400">for</tspan></text>
+  <text x="180" y="180" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="24" fill="#0B2F5F">ARTIFICIAL INTELLIGENCE</text>
+  <line x1="70" y1="192" x2="290" y2="192" stroke="#B69143" stroke-width="2"/>
+  <text x="180" y="210" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="12" letter-spacing="1" fill="#222222">CHRIST (DEEMED TO BE UNIVERSITY)</text></svg>

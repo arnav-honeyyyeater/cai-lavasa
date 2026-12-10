@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Centre for Artificial Intelligence — CHRIST Lavasa (redesign staging)</title>
+<meta name="description" content="Staging redesign copy: reference choreography from divulgacion.trioeclipses.es recreated with original CAI assets. Not the live site.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <a class="brand" href="#top" aria-label="Centre for Artificial Intelligence, Lavasa — home">
+    <svg viewBox="0 0 260 150" class="brand-mark" aria-hidden="true">
+      <path d="M96 22 A54 54 0 0 0 96 130 Z" fill="#2E6FB7"/>
+      <path d="M158 26 L208 130 L108 130 Z" fill="#B69143"/>
+      <rect x="222" y="26" width="24" height="24" fill="#B69143"/>
+      <rect x="222" y="62" width="24" height="68" fill="#B69143"/>
+    </svg>
+    <span class="brand-text">CENTRE <em>for</em><br>ARTIFICIAL INTELLIGENCE</span>
+  </a>
+  <p class="header-bracket" aria-live="polite">[ <span id="bracket-word">EDUCATION</span> ]</p>
+  <button class="menu-btn" id="menu-open" type="button" aria-haspopup="dialog" aria-controls="menu">
+    MENU
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+  </button>
+</header>
+
+<div class="menu-overlay" id="menu" role="dialog" aria-modal="true" aria-label="Site menu" hidden>
+  <button class="menu-close" id="menu-close" type="button" aria-label="Close menu">CLOSE ✕</button>
+  <nav aria-label="Primary">
+    <a href="#centre">The Centre</a>
+    <a href="#showcase">Showcase</a>
+    <a href="#events">Event calendar</a>
+    <a href="#newsletter">Newsletter</a>
+    <a href="#ainews">AI news</a>
+    <a href="https://www.instagram.com/cai.christlavasa/" target="_blank" rel="noreferrer">Instagram</a>
+  </nav>
+  <p class="menu-foot">CHRIST (Deemed to be University) · Pune Lavasa Campus</p>
+</div>
+
+<main id="main">
+  <!-- HERO: eclipse disc, CAI mark at the centre -->
+  <section class="hero" id="top" aria-label="Centre for Artificial Intelligence introduction">
+    <canvas id="stars" aria-hidden="true"></canvas>
+    <div class="hero-glow" aria-hidden="true"></div>
+
+    <p class="hero-kicker rv">CHRIST (Deemed to be University) · Pune Lavasa</p>
+    <h1 class="hero-title rv">Centre <em>for</em><br>Artificial Intelligence</h1>
+    <p class="hero-sub rv">Transforming university education through responsible use of AI — education, interdisciplinary research, innovation and ethics, for every discipline.</p>
+
+    <div class="eclipse-wrap rv" aria-hidden="true">
+      <span class="orbit orbit-a"></span>
+      <span class="orbit orbit-b"></span>
+      <span class="satellite"></span>
+      <div class="disc">
+        <svg viewBox="0 0 260 165" class="disc-mark">
+          <g transform="translate(69,48) scale(0.42)">
+            <path d="M96 22 A54 54 0 0 0 96 130 Z" fill="#2E6FB7"/>
+            <path d="M158 26 L208 130 L108 130 Z" fill="#B69143"/>
+            <rect x="222" y="26" width="24" height="24" fill="#B69143"/>
+            <rect x="222" y="62" width="24" height="68" fill="#B69143"/>
+          </g>
+        </svg>
+      </div>
+      <span class="side-label side-left">[ Education ]</span>
+      <span class="side-label side-right">[ Innovation ]</span>
+    </div>
+
+    <div class="hero-ctas rv">
+      <a class="btn btn-gold" href="#showcase">See the showcase</a>
+      <a class="btn btn-ghost" href="https://www.instagram.com/cai.christlavasa/" target="_blank" rel="noreferrer">@cai.christlavasa</a>
+    </div>
+    <p class="scroll-cue" aria-hidden="true">SCROLL ↓</p>
+  </section>
+
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-track">
+      <span>Showcase <b>✳</b> Event calendar <b>✳</b> Newsletter <b>✳</b> AI news <b>✳</b> Social <b>✳</b>&nbsp;</span>
+      <span>Showcase <b>✳</b> Event calendar <b>✳</b> Newsletter <b>✳</b> AI news <b>✳</b> Social <b>✳</b>&nbsp;</span>
+    </div>
+  </div>
+
+  <!-- PILLARS: reference trio cards become the Centre's three horizons -->
+  <section class="section" id="centre">
+    <h2 class="section-title rv">One centre.<br>Three horizons.</h2>
+    <p class="section-lede rv">The Centre for Artificial Intelligence is a dynamic hub that propels education, research and innovation in the ever-evolving realm of AI — rooted in the University’s vision of Excellence and Service.</p>
+
+    <article class="pillar rv">
+      <figure><img src="photo-grade/cinematic/135.jpg" onerror="this.onerror=null;this.src='../public/photos/full/135.jpg'" alt="VidyalAI awareness session — full hall of students" loading="lazy"></figure>
+      <div class="pillar-body">
+        <h3>Education</h3>
+        <p>Academic courses, workshops, seminars and training that equip teachers, students and researchers at every level with real proficiency in AI-related disciplines — so every learner can thrive in an AI-driven world.</p>
+        <p class="pillar-meta">Workshops · Seminars · Training</p>
+      </div>
+    </article>
+
+    <article class="pillar flip rv">
+      <figure><img src="photo-grade/cinematic/081.jpg" onerror="this.onerror=null;this.src='../public/photos/full/081.jpg'" alt="On stage during a Centre outreach session" loading="lazy"></figure>
+      <div class="pillar-body">
+        <h3>Research</h3>
+        <p>Collaboration across computer science, engineering, mathematics, cognitive science, humanities and social sciences — interdisciplinary exploration that pushes the boundaries of AI, with student research projects, internships and fellowships.</p>
+        <p class="pillar-meta">Joint projects · Internships · Fellowships</p>
+      </div>
+    </article>
+
+    <article class="pillar rv">
+      <figure><img src="photo-grade/cinematic/025.jpg" onerror="this.onerror=null;this.src='../public/photos/full/025.jpg'" alt="Centre team group photograph indoors" loading="lazy"></figure>
+      <div class="pillar-body">
+        <h3>Innovation</h3>
+        <p>Hackathons, start-up accelerators and entrepreneurship in responsible AI — a platform for innovators to bring ideas to fruition and make a positive impact on the world.</p>
+        <p class="pillar-meta">Hackathons · Start-ups · Responsible AI</p>
+      </div>
+    </article>
+
+    <p class="ethics-band rv">Built with administrative departments: ethical guidelines and policies for <strong>data privacy, algorithmic transparency and accountability</strong> in the responsible use of AI.</p>
+  </section>
+
+  <!-- SHOWCASE -->
+  <section class="section" id="showcase">
+    <div class="section-head">
+      <h2 class="section-title rv">From our events.</h2>
+      <div class="reel-btns rv">
+        <button type="button" id="reel-prev" aria-label="Scroll photos back">←</button>
+        <button type="button" id="reel-next" aria-label="Scroll photos forward">→</button>
+      </div>
+    </div>
+    <p class="section-lede rv">Real photographs from the Centre’s outreach sessions — VidyalAI awareness days in Tamil Nadu, 26–27 Nov 2026. Tap any frame to enlarge.</p>
+    <div class="reel" id="reel" tabindex="0" aria-label="Event photo showcase, horizontally scrollable">
+      <figure><button type="button" data-full="photo-grade/cinematic/135.jpg" data-fallback="../public/photos/full/135.jpg" data-cap="VidyalAI awareness session — full hall"><img src="photo-grade/cinematic/135.jpg" onerror="this.onerror=null;this.src='../public/photos/full/135.jpg'" alt="Full hall of students at a VidyalAI session" loading="lazy"></button><figcaption>Session — full hall</figcaption></figure>
+      <figure><button type="button" data-full="photo-grade/cinematic/056.jpg" data-fallback="../public/photos/full/056.jpg" data-cap="Addressing the hall from the aisle"><img src="photo-grade/cinematic/056.jpg" onerror="this.onerror=null;this.src='../public/photos/full/056.jpg'" alt="Speaker addressing students from the aisle" loading="lazy"></button><figcaption>Session — from the aisle</figcaption></figure>
+      <figure><button type="button" data-full="photo-grade/cinematic/024.jpg" data-fallback="../public/photos/full/024.jpg" data-cap="Students in session, blue uniforms"><img src="photo-grade/cinematic/024.jpg" onerror="this.onerror=null;this.src='../public/photos/full/024.jpg'" alt="Students in blue uniforms seated in session" loading="lazy"></button><figcaption>Audience — blue uniforms</figcaption></figure>
+      <figure><button type="button" data-full="photo-grade/cinematic/086.jpg" data-fallback="../public/photos/full/086.jpg" data-cap="Presentation in progress on stage"><img src="photo-grade/cinematic/086.jpg" onerror="this.onerror=null;this.src='../public/photos/full/086.jpg'" alt="Presentation on stage" loading="lazy"></button><figcaption>Stage — presenting</figcaption></figure>
+      <figure><button type="button" data-full="photo-grade/cinematic/091.jpg" data-fallback="../public/photos/full/091.jpg" data-cap="Outdoor address to seated students"><img src="photo-grade/cinematic/091.jpg" onerror="this.onerror=null;this.src='../public/photos/full/091.jpg'" alt="Outdoor address to seated students" loading="lazy"></button><figcaption>Field — outdoor address</figcaption></figure>
+      <figure><button type="button" data-full="photo-grade/cinematic/062.jpg" data-fallback="../public/photos/full/062.jpg" data-cap="One-to-one interaction with students"><img src="photo-grade/cinematic/062.jpg" onerror="this.onerror=null;this.src='../public/photos/full/062.jpg'" alt="One-to-one interaction with a student" loading="lazy"></button><figcaption>Field — one-to-one</figcaption></figure>
+      <figure><button type="button" data-full="photo-grade/cinematic/042.jpg" data-fallback="../public/photos/full/042.jpg" data-cap="Pink-uniform hall, presenters at front"><img src="photo-grade/cinematic/042.jpg" onerror="this.onerror=null;this.src='../public/photos/full/042.jpg'" alt="Hall of students in pink uniforms, presenters at front" loading="lazy"></button><figcaption>Audience — pink uniforms</figcaption></figure>
+      <figure><button type="button" data-full="photo-grade/cinematic/121.jpg" data-fallback="../public/photos/full/121.jpg" data-cap="Classroom-format session with desks"><img src="photo-grade/cinematic/121.jpg" onerror="this.onerror=null;this.src='../public/photos/full/121.jpg'" alt="Classroom-format session with desks" loading="lazy"></button><figcaption>Session — classroom format</figcaption></figure>
+    </div>
+  </section>
+
+  <!-- EVENT CALENDAR: readable rows, dates honestly TBA -->
+  <section class="section" id="events">
+    <h2 class="section-title rv">Event calendar.</h2>
+    <p class="section-lede rv">Talks, chapters, ideathons and outreach — everything the Centre runs, in one readable list. Dates appear here only after the Centre confirms them.</p>
+    <div class="cal-wrap rv">
+      <table class="cal">
+        <thead><tr><th scope="col">Event</th><th scope="col">Category</th><th scope="col">Date</th><th scope="col">Where</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+          <tr><td data-label="Event"><strong>InclusiAI — annual ideathon finale</strong><span>Innovative, inclusive AI solutions, showcased by Christites.</span></td><td data-label="Category">Flagship</td><td data-label="Date"><span class="tba">To be announced</span></td><td data-label="Where">Lavasa campus</td><td><a href="https://www.instagram.com/cai.christlavasa/" target="_blank" rel="noreferrer">Follow updates ↗</a></td></tr>
+          <tr><td data-label="Event"><strong>AI student chapter onboarding</strong><span>Hands-on AI tools for every department and discipline.</span></td><td data-label="Category">Student chapters</td><td data-label="Date"><span class="tba">To be announced</span></td><td data-label="Where">Every department</td><td><a href="https://www.instagram.com/cai.christlavasa/" target="_blank" rel="noreferrer">Follow updates ↗</a></td></tr>
+          <tr><td data-label="Event"><strong>Faculty development programme</strong><span>AI-enabled teaching, learning and research for educators.</span></td><td data-label="Category">FDP</td><td data-label="Date"><span class="tba">To be announced</span></td><td data-label="Where">Lavasa campus</td><td><a href="https://www.instagram.com/cai.christlavasa/" target="_blank" rel="noreferrer">Follow updates ↗</a></td></tr>
+          <tr><td data-label="Event"><strong>VidyalAI school outreach</strong><span>AI awareness sessions for school students.</span></td><td data-label="Category">Outreach</td><td data-label="Date"><span class="tba">To be announced</span></td><td data-label="Where">Partner schools</td><td><a href="https://www.instagram.com/cai.christlavasa/" target="_blank" rel="noreferrer">Follow updates ↗</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="cal-note rv">Nothing here carries a guessed date. Announcements land on Instagram first, then appear in this calendar.</p>
+  </section>
+
+  <!-- NEWSLETTER: minimal band, Digital Third block adapted -->
+  <section class="section section-band" id="newsletter">
+    <h2 class="section-title rv">Turn inspiration<br>into action.</h2>
+    <p class="section-lede rv">The CAI dispatch — Centre events, workshops and student work, by email. No noise, only issues.</p>
+    <ul class="issues rv">
+      <li><a href="#newsletter"><span>Issue 01 · Oct 2025</span><strong>The Centre for Artificial Intelligence is born at Lavasa</strong><span aria-hidden="true">Read →</span></a></li>
+      <li><a href="#newsletter"><span>Issue 02 · Nov 2026</span><strong>On the road: VidyalAI sessions reach classrooms</strong><span aria-hidden="true">Read →</span></a></li>
+    </ul>
+    <form class="subscribe rv" id="subscribe-form">
+      <label class="sr-only" for="sub-email">Email address</label>
+      <input id="sub-email" type="email" required maxlength="254" placeholder="you@christuniversity.in" autocomplete="email">
+      <button type="submit">Subscribe</button>
+    </form>
+    <p class="subscribe-note rv" id="subscribe-note">Your address is saved to the Centre’s subscriber list. No spam, only Centre issues.</p>
+  </section>
+
+  <!-- AI NEWS -->
+  <section class="section" id="ainews">
+    <h2 class="section-title rv">AI, today.</h2>
+    <p class="section-lede rv">Live headlines from three AI desks — MIT Technology Review, TechCrunch and The Verge — wired into the main build.</p>
+    <ul class="news-rows rv">
+      <li><a href="https://www.technologyreview.com/topic/artificial-intelligence/feed/" target="_blank" rel="noreferrer"><span>MIT Technology Review — AI</span><strong>Source feed ↗</strong></a></li>
+      <li><a href="https://techcrunch.com/category/artificial-intelligence/feed/" target="_blank" rel="noreferrer"><span>TechCrunch — AI</span><strong>Source feed ↗</strong></a></li>
+      <li><a href="https://www.theverge.com/rss/ai-artificial-intelligence/index.xml" target="_blank" rel="noreferrer"><span>The Verge — AI</span><strong>Source feed ↗</strong></a></li>
+    </ul>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <p class="footer-giant" aria-hidden="true">CAI</p>
+  <nav class="footer-links" aria-label="Footer">
+    <a href="#centre">The Centre</a>
+    <a href="#showcase">Showcase</a>
+    <a href="#events">Event calendar</a>
+    <a href="#newsletter">Newsletter</a>
+    <a href="https://christuniversity.in/center/C/Centre-for-Artificial-Intelligence" target="_blank" rel="noreferrer">Centre page ↗</a>
+    <a href="https://www.instagram.com/cai.christlavasa/" target="_blank" rel="noreferrer">Instagram ↗</a>
+  </nav>
+  <p class="footer-small">Centre for Artificial Intelligence · CHRIST (Deemed to be University), Pune Lavasa Campus · <span id="year">2026</span></p>
+  <p class="footer-small">Redesign staging copy — reference choreography (divulgacion.trioeclipses.es) recreated with original CAI code, copy and photos. Live site and backend unchanged.</p>
+</footer>
+
+<dialog class="lightbox" id="lightbox" aria-label="Photo viewer">
+  <button class="lightbox-close" id="lightbox-close" type="button" aria-label="Close photo viewer">✕</button>
+  <img id="lightbox-img" src="" alt="">
+  <p id="lightbox-cap"></p>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>

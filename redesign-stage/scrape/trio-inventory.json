@@ -1,0 +1,127 @@
+{
+ "total_files": 128,
+ "exts": [
+  [
+   ".jpg",
+   42
+  ],
+  [
+   ".js",
+   29
+  ],
+  [
+   ".png",
+   16
+  ],
+  [
+   ".svg",
+   16
+  ],
+  [
+   ".woff2",
+   11
+  ],
+  [
+   "(none)",
+   9
+  ],
+  [
+   ".css",
+   2
+  ],
+  [
+   ".ico",
+   1
+  ],
+  [
+   ".html",
+   1
+  ],
+  [
+   ".mp4",
+   1
+  ]
+ ],
+ "pages": [
+  {
+   "path": "aula-de-eclipses",
+   "bytes": 12538,
+   "title": "Aula de Eclipses | Divulgaci\u00f3n Trio Eclipses",
+   "headings": [],
+   "imgs": 0,
+   "links": 0
+  },
+  {
+   "path": "ciencia-ciudadana",
+   "bytes": 12546,
+   "title": "Ciencia ciudadana | Divulgaci\u00f3n Trio Eclipses",
+   "headings": [],
+   "imgs": 0,
+   "links": 0
+  },
+  {
+   "path": "enlaces-de-interes",
+   "bytes": 12566,
+   "title": "Enlaces de inter\u00e9s | Divulgaci\u00f3n Trio Eclipses",
+   "headings": [],
+   "imgs": 0,
+   "links": 0
+  },
+  {
+   "path": "eventos",
+   "bytes": 12979,
+   "title": "Calendario de eventos | Divulgaci\u00f3n Trio Eclipses",
+   "headings": [],
+   "imgs": 0,
+   "links": 0
+  },
+  {
+   "path": "galeria",
+   "bytes": 11547,
+   "title": "Galer\u00eda del eclipse | Divulgaci\u00f3n Trio Eclipses",
+   "headings": [],
+   "imgs": 0,
+   "links": 0
+  },
+  {
+   "path": "gdpr",
+   "bytes": 12337,
+   "title": "Pol\u00edtica de privacidad | Divulgaci\u00f3n Trio Eclipses",
+   "headings": [],
+   "imgs": 0,
+   "links": 0
+  },
+  {
+   "path": "index.html",
+   "bytes": 11014,
+   "title": "Tr\u00edo de Eclipses 2026-2028 | Divulgaci\u00f3n Trio Eclipses",
+   "headings": [],
+   "imgs": 0,
+   "links": 0
+  },
+  {
+   "path": "lugares-de-observacion",
+   "bytes": 12592,
+   "title": "Planifica tu observaci\u00f3n | Divulgaci\u00f3n Trio Eclipses",
+   "headings": [],
+   "imgs": 0,
+   "links": 0
+  },
+  {
+   "path": "metodo-de-observacion",
+   "bytes": 12584,
+   "title": "M\u00e9todos de observaci\u00f3n | Divulgaci\u00f3n Trio Eclipses",
+   "headings": [],
+   "imgs": 0,
+   "links": 0
+  },
+  {
+   "path": "trio-de-eclipses",
+   "bytes": 12579,
+   "title": "Comprende los eclipses | Divulgaci\u00f3n Trio Eclipses",
+   "headings": [],
+   "imgs": 0,
+   "links": 0
+  }
+ ]
+}

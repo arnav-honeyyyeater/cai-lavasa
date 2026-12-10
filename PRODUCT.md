@@ -1,0 +1,8 @@
+# CAI Lavasa — Product Truth
+
+- **Who:** Centre for Artificial Intelligence, CHRIST (Deemed to be University), Pune Lavasa Campus. Short name: CAI. Instagram: @cai.christlavasa.
+- **Audience:** CHRIST students and faculty, prospective collaborators, school-outreach communities.
+- **Job of the site:** Show what the Centre does (education, interdisciplinary research, innovation/entrepreneurship, responsible-AI ethics), showcase real events with real photos, publish the newsletter, carry daily AI news, and run a 3-role admin (Root / Documentation / Media) on Supabase.
+- **Content truth:** Descriptions follow the official CHRIST Centre for Artificial Intelligence page (dynamic hub for education, research and innovation; ethical guidelines on privacy, transparency, accountability; workshops/seminars; student research and internships; fellowships and entrepreneurship in responsible AI). Lavasa theme 2025–26: "AI Integration in Education".
+- **Constraints:** No invented dates — upcoming events stay "To be announced" until the Centre confirms them. No invented stats, testimonials, or partners. Real event photos only; identify minors only with confirmed consent. Demo passwords must be rotated before any public launch.
+- **Redesign direction (Honey, 2026-12-10):** Copy the choreography of divulgacion.trioeclipses.es (deep-navy eclipse-disc hero, bracket countdown labels, marquee menu strip, split-letter card dates, calendar rows, giant footer wordmark) with original CAI code/copy/assets; replace the solar disc with the CAI mark; newsletter band minimal, inspired by thedigitalthird.com newsletter block only.

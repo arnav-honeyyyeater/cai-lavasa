@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: var(--font-display);
+  --font-sans: var(--font-body);
+  --font-raj: var(--font-raj);
+}
+
+html { background: #00001c; }
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
+
+body { font-family: var(--font-body), system-ui, sans-serif; line-height: 1.65; overflow-x: hidden; }
+.font-display { font-family: var(--font-display), system-ui, sans-serif; }
+.font-raj { font-family: var(--font-raj), system-ui, sans-serif; }
+
+::selection { background: #b69143; color: #00001c; }
+::-webkit-scrollbar { width: 10px; }
+::-webkit-scrollbar-track { background: #00001c; }
+::-webkit-scrollbar-thumb { background: #2a3a5f; border-radius: 8px; }
+::-webkit-scrollbar-thumb:hover { background: #b69143; }
+
+:focus-visible { outline: 2px solid #d9b45b; outline-offset: 3px; border-radius: 4px; }
+
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.animate-marquee { animation: marquee 30s linear infinite; }
+
+@keyframes eclipse-spin { to { rotate: 360deg; } }
+.eclipse-spin-anim { animation: eclipse-spin 140s linear infinite; }
+
+@keyframes eclipse-breathe { 0% { scale: 1; } to { scale: 1.05; } }
+.eclipse-breathe-anim { animation: eclipse-breathe 6s ease-in-out infinite alternate; }
+
+@keyframes rotate-ring { 0% { transform: rotate(0); } to { transform: rotate(360deg); } }
+.rotate-ring-anim { animation: rotate-ring 60s linear infinite; }
+.sat-spin { animation: rotate-ring 14s linear infinite; }
+
+@keyframes pulse-corona { 0% { opacity: .4; box-shadow: 0 0 15px 1px rgba(200,220,255,.1); } to { opacity: .7; box-shadow: 0 0 20px 4px rgba(200,220,255,.3); } }
+.pulse-corona-anim { animation: pulse-corona 4s infinite alternate; }
+
+@keyframes scrollcue { 0%,100% { transform: translateY(0); opacity:1;} 50% { transform: translateY(8px); opacity:.4;} }
+.animate-scrollcue { animation: scrollcue 1.8s ease-in-out infinite; }
+
+.text-stroke { -webkit-text-stroke: 1.5px rgba(232,230,223,.85); color: transparent; }
+.footer-giant { color: transparent; -webkit-text-stroke: 1.5px rgba(245,242,234,.5); }
+.text-stroke-dark { -webkit-text-stroke: 1.5px rgba(11,15,25,.8); color: transparent; }
+
+img { user-select: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee, .animate-scrollcue, .eclipse-spin-anim, .eclipse-breathe-anim, .rotate-ring-anim, .sat-spin, .pulse-corona-anim { animation: none; }
+  html { scroll-behavior: auto; }
+}
