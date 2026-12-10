@@ -35,7 +35,6 @@ create table if not exists newsletters (
 alter table gallery_items add column if not exists published boolean default false;
 alter table newsletters add column if not exists issue_label text;
 alter table newsletters add column if not exists excerpt text;
-alter table social_posts add column if not exists published boolean default false;
 
 create table if not exists ai_news (
   id uuid primary key default gen_random_uuid(),
