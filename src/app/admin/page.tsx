@@ -1,21 +1,38 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { jsPDF } from "jspdf";
 import { autoTable } from "jspdf-autotable";
 import { zipSync, strToU8 } from "fflate";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
+import {
+  AdminBrandMark,
+  AdminCard,
+  AdminLoginShell,
+  AdminPanelShell,
+  PublishedBadge,
+  availableSections,
+  roleLabel,
+  type AdminRole,
+  type AdminSectionId,
+} from "@/components/admin/AdminShell";
 
-type Role = "root" | "documentation" | "media";
-type AdminEvent = { id?: string; title: string; date: string; detail: string };
-type GalleryItem = { id?: string; src: string; caption: string; tag: string };
-type NewsletterIssue = { id?: string; slug: string; issue: string; title: string; date: string; excerpt: string; body: string[] };
-type SocialPost = { id?: string; url: string; caption: string; postedAt: string; imageUrl: string };
+type Role = AdminRole;
+type AdminEvent = { id?: string; title: string; date: string; detail: string; venue?: string; published: boolean };
+type GalleryItem = { id?: string; src: string; caption: string; tag: string; published: boolean; storagePath?: string };
+type NewsletterIssue = { id?: string; slug: string; issue: string; title: string; date: string; excerpt: string; body: string[]; published: boolean };
+type SocialPost = { id?: string; url: string; caption: string; postedAt: string; imageUrl: string; published: boolean };
 const USERS: Record<string, { role: Role; label: string }> = {
   root: { role: "root", label: "Root — full access" },
   documentation: { role: "documentation", label: "Documentation — attendance & documents" },
   media: { role: "media", label: "Media & Graphics — events, gallery, newsletter" },
 };
+const EMPTY_EVENT = { id: "", title: "", date: "", detail: "", venue: "", published: true };
+const EMPTY_GALLERY = { id: "", src: "", caption: "", tag: "Event", published: true };
+const EMPTY_ISSUE = { id: "", slug: "", title: "", date: "", excerpt: "", body: "", published: true };
+const EMPTY_SOCIAL = { id: "", url: "", caption: "", postedAt: "", imageUrl: "", published: true };
+const DEMO_ROLES: Role[] = ["root", "documentation", "media"];
 
 const load = <T,>(k: string, fb: T): T => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : fb; } catch { return fb; } };
 const save = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
@@ -28,41 +45,64 @@ const csvCell = (value: string) => {
   const safe = /^[\u0000-\u0020]*[=+@-]/.test(value) ? `'${value}` : value;
   return `"${safe.replace(/"/g, '""')}"`;
 };
+const formatBytes = (size: number) => size >= 1024 * 1024 ? `${(size / (1024 * 1024)).toFixed(1)} MiB` : `${Math.max(1, Math.round(size / 1024))} KB`;
+const slugify = (value: string) => value.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "issue";
 
 export default function AdminPage() {
   const [role, setRole] = useState<Role | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [dataLoading, setDataLoading] = useState(false);
+  const [activeSection, setActiveSection] = useState<AdminSectionId>("overview");
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
   const [userId, setUserId] = useState("");
   const [user, setUser] = useState("root");
   const [authEmail, setAuthEmail] = useState("");
   const [pw, setPw] = useState("");
   const [err, setErr] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busyKey, setBusyKey] = useState("");
   const [events, setEvents] = useState<AdminEvent[]>([]);
-  const [evForm, setEvForm] = useState({ title: "", date: "", detail: "" });
+  const [evForm, setEvForm] = useState(EMPTY_EVENT);
   const [gallery, setGallery] = useState<GalleryItem[]>([]);
-  const [galleryForm, setGalleryForm] = useState({ src: "", caption: "", tag: "Event" });
+  const [galleryForm, setGalleryForm] = useState(EMPTY_GALLERY);
+  const [galleryFile, setGalleryFile] = useState<File | null>(null);
+  const [galleryFileError, setGalleryFileError] = useState("");
   const [issues, setIssues] = useState<NewsletterIssue[]>([]);
-  const [issueForm, setIssueForm] = useState({ title: "", date: "", excerpt: "", body: "" });
+  const [issueForm, setIssueForm] = useState(EMPTY_ISSUE);
   const [social, setSocial] = useState<SocialPost[]>([]);
-  const [socialForm, setSocialForm] = useState({ url: "", caption: "", postedAt: "", imageUrl: "" });
+  const [socialForm, setSocialForm] = useState(EMPTY_SOCIAL);
   const [att, setAtt] = useState<{ id?: string; name: string; present: boolean; eventTitle: string }[]>([]);
   const [attName, setAttName] = useState("");
   const [attEvent, setAttEvent] = useState("");
   const [docs, setDocs] = useState<{ id?: string; name: string; size: number; type: string; storagePath?: string }[]>([]);
   const [fileError, setFileError] = useState("");
+  const [uploadingDocs, setUploadingDocs] = useState(false);
   const [table, setTable] = useState<string[][]>([["Name", "Department", "AI tools used"], ["", "", ""]]);
   const [activeTableId, setActiveTableId] = useState<string | null>(null);
   const [tableTitle, setTableTitle] = useState("CAI data table");
+  const [savingTable, setSavingTable] = useState(false);
   const [subs, setSubs] = useState<{ email: string; at: string }[]>([]);
+
+  const isCloud = supabaseConfigured;
+  const can = (required: Role) => role === "root" || role === required;
+  const editingEvent = Boolean(evForm.id);
+  const editingGallery = Boolean(galleryForm.id);
+  const editingIssue = Boolean(issueForm.id);
+  const editingSocial = Boolean(socialForm.id);
+  const sectionLabel = useMemo(() => availableSections(role ?? "media").find((section) => section.id === activeSection)?.label ?? "Overview", [activeSection, role]);
+  const publishedCount = events.filter((item) => item.published).length + gallery.filter((item) => item.published).length + issues.filter((item) => item.published).length;
+  const clearMessages = () => { setErr(""); setNotice(""); };
+  const showNotice = (message: string) => { setNotice(message); setErr(""); };
+  const showError = (message: string) => { setErr(message); setNotice(""); };
 
   useEffect(() => {
     let active = true;
     const loadLocal = () => {
-      setEvents(load<AdminEvent[]>("cai-events", []));
-      setGallery(load<GalleryItem[]>("cai-gallery", []));
-      setIssues(load<NewsletterIssue[]>("cai-newsletters", []));
-      setSocial(load<SocialPost[]>("cai-social", []));
+      setEvents(load<Partial<AdminEvent>[]>("cai-events", []).map((item) => ({ id: item.id, title: item.title || "", date: item.date || "", detail: item.detail || "", venue: item.venue || "", published: item.published ?? true })));
+      setGallery(load<Partial<GalleryItem>[]>("cai-gallery", []).map((item) => ({ id: item.id, src: item.src || "", caption: item.caption || "", tag: item.tag || "Event", published: item.published ?? true, storagePath: item.storagePath })));
+      setIssues(load<Partial<NewsletterIssue>[]>("cai-newsletters", []).map((item) => ({ id: item.id, slug: item.slug || slugify(item.title || "issue"), issue: item.issue || "Issue", title: item.title || "", date: item.date || "", excerpt: item.excerpt || "", body: item.body || [], published: item.published ?? true })));
+      setSocial(load<Partial<SocialPost>[]>("cai-social", []).map((item) => ({ id: item.id, url: item.url || "", caption: item.caption || "", postedAt: item.postedAt || "", imageUrl: item.imageUrl || "", published: item.published ?? true })));
       setAtt(load<{ name: string; present: boolean; eventTitle?: string }[]>("cai-attendance", []).map((a) => ({ ...a, eventTitle: a.eventTitle || "General attendance" })));
       setDocs(load("cai-docs", []));
       const savedTable = load<string[][] | null>("cai-table", null);
@@ -78,11 +118,11 @@ export default function AdminPage() {
         if (!active) return;
         if (profileError || !profile || !["root", "documentation", "media"].includes(profile.role)) {
           await supabase.auth.signOut();
-          setErr("This account has no CAI admin role. Ask the project owner to check its profile.");
+          setErr("This account does not have permission to use the CAI admin panel. Please contact the Centre administrator.");
           return;
         }
-        setDataLoading(true); setUserId(currentUser.id); setRole(profile.role as Role);
-      } catch { if (active) setErr("Could not restore the Supabase session. Sign in again."); }
+        setDataLoading(true); setUserId(currentUser.id); setRole(profile.role as Role); setActiveSection(profile.role === "root" ? "overview" : profile.role === "media" ? "events" : "attendance");
+      } catch { if (active) setErr("Your session could not be restored. Please sign in again."); }
       finally { if (active) setAuthLoading(false); }
     };
     void restore();
@@ -95,10 +135,10 @@ export default function AdminPage() {
     let active = true;
     const loadCloud = async () => {
       const [eventRes, galleryRes, issueRes, socialRes, attendanceRes, docsRes, tableRes, subsRes] = await Promise.all([
-        client.from("events").select("id,title,starts_at,description").order("starts_at", { ascending: true }),
-        client.from("gallery_items").select("id,image_url,caption,event_title").order("sort", { ascending: true }),
-        client.from("newsletters").select("id,slug,issue_label,title,excerpt,body,published_at").order("published_at", { ascending: false }),
-        client.from("social_posts").select("id,url,caption,image_url,posted_at").order("posted_at", { ascending: false }),
+        client.from("events").select("id,title,starts_at,venue,description,published").order("starts_at", { ascending: true }),
+        client.from("gallery_items").select("id,image_url,caption,event_title,published").order("sort", { ascending: true }),
+        client.from("newsletters").select("id,slug,issue_label,title,excerpt,body,published_at,published").order("published_at", { ascending: false }),
+        client.from("social_posts").select("id,url,caption,image_url,posted_at,published").order("posted_at", { ascending: false }),
         role === "root" || role === "documentation"
           ? client.from("attendance").select("id,event_title,student,present").order("marked_at", { ascending: false })
           : Promise.resolve({ data: [], error: null }),
@@ -115,11 +155,11 @@ export default function AdminPage() {
       if (!active) return;
       const firstError = [eventRes.error, galleryRes.error, issueRes.error, socialRes.error, attendanceRes.error, docsRes.error, tableRes.error]
         .find(Boolean);
-      if (firstError) setErr(`Supabase data could not be loaded: ${firstError.message}`);
-      setEvents((eventRes.data || []).map((e) => ({ id: e.id, title: e.title, date: e.starts_at || "", detail: e.description || "" })));
-      setGallery((galleryRes.data || []).map((p) => ({ id: p.id, src: p.image_url, caption: p.caption || "", tag: p.event_title || "Event" })));
-      setIssues((issueRes.data || []).map((n, i) => ({ id: n.id, slug: n.slug, issue: n.issue_label || `Issue ${String(i + 1).padStart(2, "0")}`, title: n.title, date: n.published_at?.slice(0, 10) || "", excerpt: n.excerpt || "", body: (n.body || "").split(/\n+/).filter(Boolean) })));
-      setSocial((socialRes.data || []).map((p) => ({ id: p.id, url: p.url, caption: p.caption || "", postedAt: p.posted_at || "", imageUrl: p.image_url || "" })));
+      if (firstError) setErr("Some admin data could not be loaded. Please refresh the page or try again shortly.");
+      setEvents((eventRes.data || []).map((e) => ({ id: e.id, title: e.title, date: e.starts_at || "", detail: e.description || "", venue: e.venue || "", published: Boolean(e.published) })));
+      setGallery((galleryRes.data || []).map((p) => ({ id: p.id, src: p.image_url, caption: p.caption || "", tag: p.event_title || "Event", published: Boolean(p.published) })));
+      setIssues((issueRes.data || []).map((n, i) => ({ id: n.id, slug: n.slug, issue: n.issue_label || `Issue ${String(i + 1).padStart(2, "0")}`, title: n.title, date: n.published_at?.slice(0, 10) || "", excerpt: n.excerpt || "", body: (n.body || "").split(/\n+/).filter(Boolean), published: Boolean(n.published) })));
+      setSocial((socialRes.data || []).map((p) => ({ id: p.id, url: p.url, caption: p.caption || "", postedAt: p.posted_at || "", imageUrl: p.image_url || "", published: Boolean(p.published) })));
       setAtt((attendanceRes.data || []).map((a) => ({ id: a.id, name: a.student, present: a.present, eventTitle: a.event_title })));
       setDocs((docsRes.data || []).map((d) => ({ id: d.id, name: d.name, size: Number(d.size_bytes || 0), type: d.mime || "file", storagePath: d.storage_path })));
       const saved = tableRes.data?.[0];
@@ -130,184 +170,371 @@ export default function AdminPage() {
       }
       setSubs((subsRes.data || []).map((s) => ({ email: s.email, at: s.created_at || "" })));
     };
-    void loadCloud().catch((error: unknown) => {
-      if (active) setErr(`Supabase data could not be loaded: ${error instanceof Error ? error.message : "unknown error"}`);
+    void loadCloud().catch(() => {
+      if (active) setErr("Admin data could not be loaded. Please refresh the page or try again shortly.");
     }).finally(() => { if (active) setDataLoading(false); });
     return () => { active = false; };
   }, [role]);
 
   const login = async (e: React.FormEvent) => {
-    e.preventDefault(); setErr("");
+    e.preventDefault(); clearMessages(); setSigningIn(true);
     try {
       if (supabaseConfigured && supabase) {
         const email = authEmail.trim().toLowerCase();
-        if (!email) { setErr("Enter the email address assigned to your CAI admin account."); return; }
+        if (!email) { showError("Enter the email address assigned to your CAI admin account."); return; }
         const { data, error: authError } = await supabase.auth.signInWithPassword({ email, password: pw });
-        if (authError || !data.user) { setErr("Sign-in failed. Check the account password and Supabase setup."); return; }
+        if (authError || !data.user) { showError("Sign-in failed. Check your email and password, then try again."); return; }
         const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("user_id", data.user.id).single();
         if (profileError || !profile || !["root", "documentation", "media"].includes(profile.role)) {
-          await supabase.auth.signOut(); setErr("This account has no CAI admin role. Ask the project owner to check its profile."); return;
+          await supabase.auth.signOut(); showError("This account does not have permission to use the CAI admin panel. Please contact the Centre administrator."); return;
         }
-        setDataLoading(true); setUserId(data.user.id); setRole(profile.role as Role); setPw(""); return;
+        setDataLoading(true); setUserId(data.user.id); setRole(profile.role as Role); setActiveSection(profile.role === "root" ? "overview" : profile.role === "media" ? "events" : "attendance"); setPw(""); return;
       }
       const response = await fetch("/api/demo-login", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ username: user, password: pw }),
       });
       const result = await response.json();
-      if (!response.ok) { setErr(result.error || "Demo sign-in failed."); return; }
-      setRole(result.role as Role); setPw("");
-    } catch { setErr("Could not sign in. Check the network and Supabase project settings."); }
+      if (!response.ok) { showError(result.error || "Sign-in failed. Check the password and try again."); return; }
+      const nextRole = result.role as Role;
+      setRole(nextRole); setActiveSection(nextRole === "root" ? "overview" : nextRole === "media" ? "events" : "attendance"); setPw("");
+    } catch { showError("Could not sign in. Check your connection and try again."); }
+    finally { setSigningIn(false); }
   };
   const logout = async () => {
-    if (supabaseConfigured && supabase) { await supabase.auth.signOut(); }
-    setRole(null); setUserId(""); setDataLoading(false);
-  };
-
-  const addEvent = async (e: React.FormEvent) => {
-    e.preventDefault(); setErr("");
-    if (!evForm.title.trim() || !evForm.date) { setErr("Add an event title and date before publishing."); return; }
-    if (supabaseConfigured && supabase) {
-      const { data: created, error } = await supabase.from("events").insert({ title: evForm.title.trim(), starts_at: evForm.date || null, description: evForm.detail.trim(), published: true }).select("id,title,starts_at,description").single();
-      if (error || !created) { setErr(`Event was not saved: ${error?.message || "Supabase returned no saved row."}`); return; }
-      setEvents((current) => [...current, { id: created.id, title: created.title, date: created.starts_at || "", detail: created.description || "" }].sort((a, b) => a.date.localeCompare(b.date)));
-    } else {
-      const next = [evForm, ...events]; setEvents(next); save("cai-events", next);
-    }
-    setEvForm({ title: "", date: "", detail: "" });
-  };
-  const removeEvent = async (index: number) => {
-    const item = events[index];
-    if (supabaseConfigured && supabase && item.id) {
-      const { data: removed, error } = await supabase.from("events").delete().eq("id", item.id).select("id").single();
-      if (error || !removed) { setErr(`Event was not removed: ${error?.message || "no matching event was deleted."}`); return; }
-    }
-    const next = events.filter((_, i) => i !== index); setEvents(next);
-    if (!supabaseConfigured) save("cai-events", next);
-  };
-  const addGallery = async (e: React.FormEvent) => {
-    e.preventDefault(); setErr("");
+    setLoggingOut(true);
     try {
-      const u = new URL(galleryForm.src);
-      if (u.protocol !== "https:" || !galleryForm.caption.trim()) throw new Error();
+      if (supabaseConfigured && supabase) await supabase.auth.signOut();
+      setRole(null); setUserId(""); setDataLoading(false); setActiveSection("overview"); setPw(""); clearMessages();
+    } catch {
+      showError("Sign-out could not be completed. Please try again.");
+    } finally { setLoggingOut(false); }
+  };
+  const changeSection = (section: AdminSectionId) => {
+    setActiveSection(section);
+    setErr(""); setNotice("");
+  };
+  const openOverviewSection = (section: AdminSectionId) => setActiveSection(section);
+
+  const saveEvent = async (e: React.FormEvent) => {
+    e.preventDefault(); clearMessages();
+    if (!evForm.title.trim()) { showError("Add an event title before saving."); return; }
+    setBusyKey("event-save");
+    try {
+      const payload = { title: evForm.title.trim(), starts_at: evForm.date || null, venue: evForm.venue.trim() || null, description: evForm.detail.trim(), published: evForm.published };
       if (supabaseConfigured && supabase) {
-        const { error } = await supabase.from("gallery_items").insert({ image_url: u.toString(), caption: galleryForm.caption.trim(), event_title: galleryForm.tag.trim() || "Event", published: true, sort: gallery.length });
-        if (error) { setErr(`Gallery item was not saved: ${error.message}`); return; }
-        const { data } = await supabase.from("gallery_items").select("id,image_url,caption,event_title").order("sort", { ascending: true });
-        setGallery((data || []).map((p) => ({ id: p.id, src: p.image_url, caption: p.caption || "", tag: p.event_title || "Event" })));
+        if (evForm.id) {
+          const { data: updated, error } = await supabase.from("events").update(payload).eq("id", evForm.id).select("id,title,starts_at,venue,description,published").single();
+          if (error || !updated) { showError("This event could not be saved. Please try again."); return; }
+          setEvents((current) => current.map((item) => item.id === updated.id ? { id: updated.id, title: updated.title, date: updated.starts_at || "", detail: updated.description || "", venue: updated.venue || "", published: Boolean(updated.published) } : item).sort((a, b) => a.date.localeCompare(b.date)));
+          showNotice("Event updated.");
+        } else {
+          const { data: created, error } = await supabase.from("events").insert(payload).select("id,title,starts_at,venue,description,published").single();
+          if (error || !created) { showError("This event could not be saved. Please try again."); return; }
+          setEvents((current) => [...current, { id: created.id, title: created.title, date: created.starts_at || "", detail: created.description || "", venue: created.venue || "", published: Boolean(created.published) }].sort((a, b) => a.date.localeCompare(b.date)));
+          showNotice(evForm.published ? "Event published to the homepage." : "Event saved as a draft.");
+        }
       } else {
-        const next = [{ ...galleryForm }, ...gallery]; setGallery(next); save("cai-gallery", next);
+        const saved: AdminEvent = { id: evForm.id || crypto.randomUUID(), title: payload.title, date: evForm.date, detail: payload.description, venue: evForm.venue.trim(), published: evForm.published };
+        const next = evForm.id ? events.map((item) => item.id === saved.id ? saved : item) : [saved, ...events];
+        setEvents(next); save("cai-events", next); showNotice(evForm.published ? "Event published in this preview." : "Event saved as a draft in this preview.");
       }
-      setGalleryForm({ src: "", caption: "", tag: "Event" });
-    } catch { setErr("Use a valid HTTPS image URL (a Drive image link must be shared publicly). Add a caption too."); }
+      setEvForm(EMPTY_EVENT);
+    } finally { setBusyKey(""); }
   };
-  const removeGallery = async (index: number) => {
-    const item = gallery[index];
-    if (supabaseConfigured && supabase && item.id) {
-      const { data: removed, error } = await supabase.from("gallery_items").delete().eq("id", item.id).select("id").single();
-      if (error || !removed) { setErr(`Gallery item was not removed: ${error?.message || "no matching item was deleted."}`); return; }
-    }
-    const next = gallery.filter((_, i) => i !== index); setGallery(next);
-    if (!supabaseConfigured) save("cai-gallery", next);
+  const editEvent = (item: AdminEvent) => { setEvForm({ id: item.id || "", title: item.title, date: item.date, detail: item.detail, venue: item.venue || "", published: item.published }); clearMessages(); };
+  const toggleEventPublished = async (item: AdminEvent) => {
+    if (!item.id) return;
+    setBusyKey(`event-${item.id}`);
+    try {
+      if (supabaseConfigured && supabase) {
+        const { data: updated, error } = await supabase.from("events").update({ published: !item.published }).eq("id", item.id).select("id,published").single();
+        if (error || !updated) { showError("Publication status could not be updated. Please try again."); return; }
+        setEvents((current) => current.map((entry) => entry.id === item.id ? { ...entry, published: Boolean(updated.published) } : entry));
+      } else {
+        const next = events.map((entry) => entry.id === item.id ? { ...entry, published: !entry.published } : entry);
+        setEvents(next); save("cai-events", next);
+      }
+      showNotice(item.published ? "Event moved to draft." : "Event published.");
+    } finally { setBusyKey(""); }
   };
-  const addIssue = async (e: React.FormEvent) => {
-    e.preventDefault(); setErr("");
-    if (!issueForm.title.trim() || !issueForm.excerpt.trim() || !issueForm.date) { setErr("Add a headline, summary and issue date before publishing."); return; }
-    const baseSlug = issueForm.title.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "issue";
-    const slug = `${baseSlug}-${Date.now().toString(36)}`;
-    const issue = `Issue ${String(issues.length + 3).padStart(2, "0")}`;
-    const body = issueForm.body.split(/\n+/).filter(Boolean);
-    if (supabaseConfigured && supabase) {
-      const { error } = await supabase.from("newsletters").insert({ slug, issue_label: issue, title: issueForm.title.trim(), excerpt: issueForm.excerpt.trim(), body: body.join("\n"), published_at: `${issueForm.date}T12:00:00.000Z`, published: true });
-      if (error) { setErr(`Newsletter was not published: ${error.message}`); return; }
-      const { data } = await supabase.from("newsletters").select("id,slug,issue_label,title,excerpt,body,published_at").order("published_at", { ascending: false });
-      setIssues((data || []).map((n, i) => ({ id: n.id, slug: n.slug, issue: n.issue_label || `Issue ${String(i + 1).padStart(2, "0")}`, title: n.title, date: n.published_at?.slice(0, 10) || "", excerpt: n.excerpt || "", body: (n.body || "").split(/\n+/).filter(Boolean) })));
-    } else {
-      const next = [{ slug, issue, ...issueForm, body }, ...issues]; setIssues(next); save("cai-newsletters", next);
-    }
-    setIssueForm({ title: "", date: "", excerpt: "", body: "" });
+  const removeEvent = async (item: AdminEvent) => {
+    if (!window.confirm(`Remove "${item.title}"? This cannot be undone.`)) return;
+    setBusyKey(`event-remove-${item.id || item.title}`);
+    try {
+      if (supabaseConfigured && supabase && item.id) {
+        const { data: removed, error } = await supabase.from("events").delete().eq("id", item.id).select("id").single();
+        if (error || !removed) { showError("This event could not be removed. Please try again."); return; }
+      }
+      const next = events.filter((entry) => entry !== item);
+      setEvents(next); if (!supabaseConfigured) save("cai-events", next);
+      if (evForm.id === item.id) setEvForm(EMPTY_EVENT);
+      showNotice("Event removed.");
+    } finally { setBusyKey(""); }
   };
-  const removeIssue = async (index: number) => {
-    const item = issues[index];
-    if (supabaseConfigured && supabase && item.id) {
-      const { data: removed, error } = await supabase.from("newsletters").delete().eq("id", item.id).select("id").single();
-      if (error || !removed) { setErr(`Newsletter issue was not removed: ${error?.message || "no matching issue was deleted."}`); return; }
-    }
-    const next = issues.filter((_, i) => i !== index); setIssues(next);
-    if (!supabaseConfigured) save("cai-newsletters", next);
+  const onGalleryFile = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] || null;
+    setGalleryFileError("");
+    if (!file) { setGalleryFile(null); return; }
+    if (!file.type.startsWith("image/")) { setGalleryFileError("Choose an image file to upload."); setGalleryFile(null); event.target.value = ""; return; }
+    if (file.size > 20 * 1024 * 1024) { setGalleryFileError("Image must be 20 MiB or smaller."); setGalleryFile(null); event.target.value = ""; return; }
+    setGalleryFile(file);
   };
-  const addSocialPost = async (e: React.FormEvent) => {
-    e.preventDefault(); setErr("");
+  const saveGallery = async (e: React.FormEvent) => {
+    e.preventDefault(); clearMessages(); setGalleryFileError("");
+    if (!galleryForm.caption.trim()) { showError("Add a caption before saving this photo."); return; }
+    const uploadedFile = galleryFile;
+    let imageUrl = galleryForm.src.trim();
+    let storagePath: string | undefined;
+    setBusyKey("gallery-save");
+    try {
+      if (supabaseConfigured && supabase && uploadedFile) {
+        const safeName = uploadedFile.name.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-120) || "photo.jpg";
+        storagePath = `uploads/${crypto.randomUUID()}-${safeName}`;
+        const { data, error } = await supabase.storage.from("gallery").upload(storagePath, uploadedFile, { contentType: uploadedFile.type, upsert: false });
+        if (error || !data) { showError("The image could not be uploaded. Please try again."); return; }
+        imageUrl = supabase.storage.from("gallery").getPublicUrl(data.path).data.publicUrl;
+      } else if (imageUrl) {
+        try {
+          const parsed = new URL(imageUrl);
+          if (parsed.protocol !== "https:") throw new Error();
+          imageUrl = parsed.toString();
+        } catch { showError("Enter a valid HTTPS image URL or upload an image file."); return; }
+      } else if (!galleryForm.id) {
+        showError("Upload an image or add an HTTPS image URL."); return;
+      }
+      const payload = { image_url: imageUrl, caption: galleryForm.caption.trim(), event_title: galleryForm.tag.trim() || "Event", published: galleryForm.published };
+      if (supabaseConfigured && supabase) {
+        if (galleryForm.id) {
+          const { data: updated, error } = await supabase.from("gallery_items").update(payload).eq("id", galleryForm.id).select("id,image_url,caption,event_title,published").single();
+          if (error || !updated) { showError("This gallery photo could not be saved. Please try again."); return; }
+          setGallery((current) => current.map((item) => item.id === updated.id ? { id: updated.id, src: updated.image_url, caption: updated.caption || "", tag: updated.event_title || "Event", published: Boolean(updated.published), storagePath } : item));
+          showNotice("Gallery photo updated.");
+        } else {
+          const { data: created, error } = await supabase.from("gallery_items").insert({ ...payload, sort: gallery.length }).select("id,image_url,caption,event_title,published").single();
+          if (error || !created) {
+            if (storagePath) await supabase.storage.from("gallery").remove([storagePath]);
+            showError("This gallery photo could not be saved. Please try again."); return;
+          }
+          setGallery((current) => [{ id: created.id, src: created.image_url, caption: created.caption || "", tag: created.event_title || "Event", published: Boolean(created.published), storagePath }, ...current]);
+          showNotice(galleryForm.published ? "Gallery photo published." : "Gallery photo saved as a draft.");
+        }
+      } else {
+        const saved: GalleryItem = { id: galleryForm.id || crypto.randomUUID(), src: imageUrl, caption: payload.caption, tag: payload.event_title, published: galleryForm.published, storagePath };
+        const next = galleryForm.id ? gallery.map((item) => item.id === saved.id ? saved : item) : [saved, ...gallery];
+        setGallery(next); save("cai-gallery", next); showNotice(galleryForm.published ? "Gallery photo published in this preview." : "Gallery photo saved as a draft in this preview.");
+      }
+      setGalleryForm(EMPTY_GALLERY); setGalleryFile(null);
+    } finally { setBusyKey(""); }
+  };
+  const editGallery = (item: GalleryItem) => { setGalleryForm({ id: item.id || "", src: item.src, caption: item.caption, tag: item.tag, published: item.published }); setGalleryFile(null); setGalleryFileError(""); clearMessages(); };
+  const toggleGalleryPublished = async (item: GalleryItem) => {
+    if (!item.id) return;
+    setBusyKey(`gallery-${item.id}`);
+    try {
+      if (supabaseConfigured && supabase) {
+        const { data: updated, error } = await supabase.from("gallery_items").update({ published: !item.published }).eq("id", item.id).select("id,published").single();
+        if (error || !updated) { showError("Publication status could not be updated. Please try again."); return; }
+        setGallery((current) => current.map((entry) => entry.id === item.id ? { ...entry, published: Boolean(updated.published) } : entry));
+      } else {
+        const next = gallery.map((entry) => entry.id === item.id ? { ...entry, published: !entry.published } : entry);
+        setGallery(next); save("cai-gallery", next);
+      }
+      showNotice(item.published ? "Gallery photo moved to draft." : "Gallery photo published.");
+    } finally { setBusyKey(""); }
+  };
+  const removeGallery = async (item: GalleryItem) => {
+    if (!window.confirm(`Remove this gallery photo? This cannot be undone.`)) return;
+    setBusyKey(`gallery-remove-${item.id || item.src}`);
+    try {
+      if (supabaseConfigured && supabase && item.id) {
+        const { data: removed, error } = await supabase.from("gallery_items").delete().eq("id", item.id).select("id").single();
+        if (error || !removed) { showError("This gallery photo could not be removed. Please try again."); return; }
+      }
+      const next = gallery.filter((entry) => entry !== item);
+      setGallery(next); if (!supabaseConfigured) save("cai-gallery", next);
+      if (galleryForm.id === item.id) { setGalleryForm(EMPTY_GALLERY); setGalleryFile(null); }
+      showNotice("Gallery photo removed.");
+    } finally { setBusyKey(""); }
+  };
+  const saveIssue = async (e: React.FormEvent) => {
+    e.preventDefault(); clearMessages();
+    if (!issueForm.title.trim() || !issueForm.excerpt.trim() || !issueForm.date) { showError("Add a headline, summary, and issue date before saving."); return; }
+    setBusyKey("issue-save");
+    try {
+      const body = issueForm.body.split(/\n+/).filter(Boolean);
+      const existing = issueForm.id ? issues.find((item) => item.id === issueForm.id) : undefined;
+      const slug = existing?.slug || `${slugify(issueForm.title)}-${Date.now().toString(36)}`;
+      const issue = existing?.issue || `Issue ${String(issues.length + 1).padStart(2, "0")}`;
+      const payload = { slug, issue_label: issue, title: issueForm.title.trim(), excerpt: issueForm.excerpt.trim(), body: body.join("\n"), published_at: issueForm.date ? `${issueForm.date}T12:00:00.000Z` : null, published: issueForm.published };
+      if (supabaseConfigured && supabase) {
+        const query = issueForm.id
+          ? supabase.from("newsletters").update(payload).eq("id", issueForm.id)
+          : supabase.from("newsletters").insert(payload);
+        const { data: saved, error } = await query.select("id,slug,issue_label,title,excerpt,body,published_at,published").single();
+        if (error || !saved) { showError("This newsletter issue could not be saved. Please try again."); return; }
+        const savedIssue: NewsletterIssue = { id: saved.id, slug: saved.slug, issue: saved.issue_label || issue, title: saved.title, date: saved.published_at?.slice(0, 10) || issueForm.date, excerpt: saved.excerpt || "", body: (saved.body || "").split(/\n+/).filter(Boolean), published: Boolean(saved.published) };
+        setIssues((current) => issueForm.id ? current.map((item) => item.id === savedIssue.id ? savedIssue : item) : [savedIssue, ...current]);
+        showNotice(issueForm.published ? "Newsletter issue published." : "Newsletter issue saved as a draft.");
+      } else {
+        const savedIssue: NewsletterIssue = { ...existing, id: issueForm.id || crypto.randomUUID(), slug: issueForm.slug || slug, issue, title: payload.title, date: issueForm.date, excerpt: payload.excerpt, body, published: issueForm.published };
+        const next = issueForm.id ? issues.map((item) => item.id === savedIssue.id ? savedIssue : item) : [savedIssue, ...issues];
+        setIssues(next); save("cai-newsletters", next); showNotice(issueForm.published ? "Newsletter issue published in this preview." : "Newsletter issue saved as a draft in this preview.");
+      }
+      setIssueForm(EMPTY_ISSUE);
+    } finally { setBusyKey(""); }
+  };
+  const editIssue = (item: NewsletterIssue) => { setIssueForm({ id: item.id || "", slug: item.slug, title: item.title, date: item.date, excerpt: item.excerpt, body: item.body.join("\n\n"), published: item.published }); clearMessages(); };
+  const toggleIssuePublished = async (item: NewsletterIssue) => {
+    if (!item.id) return;
+    setBusyKey(`issue-${item.id}`);
+    try {
+      if (supabaseConfigured && supabase) {
+        const { data: updated, error } = await supabase.from("newsletters").update({ published: !item.published }).eq("id", item.id).select("id,published").single();
+        if (error || !updated) { showError("Publication status could not be updated. Please try again."); return; }
+        setIssues((current) => current.map((entry) => entry.id === item.id ? { ...entry, published: Boolean(updated.published) } : entry));
+      } else {
+        const next = issues.map((entry) => entry.id === item.id ? { ...entry, published: !entry.published } : entry);
+        setIssues(next); save("cai-newsletters", next);
+      }
+      showNotice(item.published ? "Newsletter moved to draft." : "Newsletter published.");
+    } finally { setBusyKey(""); }
+  };
+  const removeIssue = async (item: NewsletterIssue) => {
+    if (!window.confirm(`Remove "${item.title}"? This cannot be undone.`)) return;
+    setBusyKey(`issue-remove-${item.id || item.slug}`);
+    try {
+      if (supabaseConfigured && supabase && item.id) {
+        const { data: removed, error } = await supabase.from("newsletters").delete().eq("id", item.id).select("id").single();
+        if (error || !removed) { showError("This newsletter issue could not be removed. Please try again."); return; }
+      }
+      const next = issues.filter((entry) => entry !== item);
+      setIssues(next); if (!supabaseConfigured) save("cai-newsletters", next);
+      if (issueForm.id === item.id) setIssueForm(EMPTY_ISSUE);
+      showNotice("Newsletter issue removed.");
+    } finally { setBusyKey(""); }
+  };
+  const saveSocialPost = async (e: React.FormEvent) => {
+    e.preventDefault(); clearMessages();
+    let payload: { platform: string; url: string; caption: string; image_url: string | null; posted_at: string | null; published: boolean };
     try {
       const u = new URL(socialForm.url);
       if (u.protocol !== "https:" || !/(^|\.)instagram\.com$/i.test(u.hostname) || !/^\/(p|reel|tv)\//.test(u.pathname)) throw new Error();
       if (socialForm.imageUrl) { const image = new URL(socialForm.imageUrl); if (image.protocol !== "https:") throw new Error(); }
+      payload = { platform: "instagram", url: u.toString(), caption: socialForm.caption.trim(), image_url: socialForm.imageUrl || null, posted_at: socialForm.postedAt ? `${socialForm.postedAt}T12:00:00.000Z` : null, published: socialForm.published };
+    } catch { showError("Use an HTTPS Instagram post or reel URL. A preview image URL must also use HTTPS."); return; }
+    setBusyKey("social-save");
+    try {
       if (supabaseConfigured && supabase) {
-        const { error } = await supabase.from("social_posts").insert({ platform: "instagram", url: u.toString(), caption: socialForm.caption.trim(), image_url: socialForm.imageUrl || null, posted_at: `${socialForm.postedAt}T12:00:00.000Z`, published: true });
-        if (error) { setErr(`Instagram post was not saved: ${error.message}`); return; }
-        const { data } = await supabase.from("social_posts").select("id,url,caption,image_url,posted_at").order("posted_at", { ascending: false });
-        setSocial((data || []).map((p) => ({ id: p.id, url: p.url, caption: p.caption || "", postedAt: p.posted_at || "", imageUrl: p.image_url || "" })));
+        const query = socialForm.id
+          ? supabase.from("social_posts").update(payload).eq("id", socialForm.id)
+          : supabase.from("social_posts").insert(payload);
+        const { data: saved, error } = await query.select("id,url,caption,image_url,posted_at,published").single();
+        if (error || !saved) { showError("This Instagram post could not be saved. Please try again."); return; }
+        const savedPost: SocialPost = { id: saved.id, url: saved.url, caption: saved.caption || "", postedAt: saved.posted_at?.slice(0, 10) || socialForm.postedAt, imageUrl: saved.image_url || "", published: Boolean(saved.published) };
+        setSocial((current) => socialForm.id ? current.map((item) => item.id === savedPost.id ? savedPost : item) : [savedPost, ...current]);
+        showNotice(socialForm.published ? "Instagram post published." : "Instagram post saved as a draft.");
       } else {
-        const next = [socialForm, ...social]; setSocial(next); save("cai-social", next);
+        const savedPost: SocialPost = { id: socialForm.id || crypto.randomUUID(), url: payload.url, caption: payload.caption, postedAt: socialForm.postedAt, imageUrl: payload.image_url || "", published: payload.published };
+        const next = socialForm.id ? social.map((item) => item.id === savedPost.id ? savedPost : item) : [savedPost, ...social];
+        setSocial(next); save("cai-social", next); showNotice(socialForm.published ? "Instagram post published in this preview." : "Instagram post saved as a draft in this preview.");
       }
-      setSocialForm({ url: "", caption: "", postedAt: "", imageUrl: "" });
-    } catch { setErr("Use an HTTPS Instagram post/reel URL and an optional HTTPS preview image URL."); }
+      setSocialForm(EMPTY_SOCIAL);
+    } finally { setBusyKey(""); }
   };
-  const removeSocialPost = async (index: number) => {
-    const item = social[index];
-    if (supabaseConfigured && supabase && item.id) {
-      const { data: removed, error } = await supabase.from("social_posts").delete().eq("id", item.id).select("id").single();
-      if (error || !removed) { setErr(`Instagram post was not removed: ${error?.message || "no matching post was deleted."}`); return; }
-    }
-    const next = social.filter((_, i) => i !== index); setSocial(next);
-    if (!supabaseConfigured) save("cai-social", next);
+  const editSocialPost = (item: SocialPost) => { setSocialForm({ id: item.id || "", url: item.url, caption: item.caption, postedAt: item.postedAt, imageUrl: item.imageUrl, published: item.published }); clearMessages(); };
+  const toggleSocialPublished = async (item: SocialPost) => {
+    if (!item.id) return;
+    setBusyKey(`social-${item.id}`);
+    try {
+      if (supabaseConfigured && supabase) {
+        const { data: updated, error } = await supabase.from("social_posts").update({ published: !item.published }).eq("id", item.id).select("id,published").single();
+        if (error || !updated) { showError("Publication status could not be updated. Please try again."); return; }
+        setSocial((current) => current.map((entry) => entry.id === item.id ? { ...entry, published: Boolean(updated.published) } : entry));
+      } else {
+        const next = social.map((entry) => entry.id === item.id ? { ...entry, published: !entry.published } : entry);
+        setSocial(next); save("cai-social", next);
+      }
+      showNotice(item.published ? "Instagram post moved to draft." : "Instagram post published.");
+    } finally { setBusyKey(""); }
+  };
+  const removeSocialPost = async (item: SocialPost) => {
+    if (!window.confirm(`Remove this Instagram post from CAI Lavasa? This cannot be undone.`)) return;
+    setBusyKey(`social-remove-${item.id || item.url}`);
+    try {
+      if (supabaseConfigured && supabase && item.id) {
+        const { data: removed, error } = await supabase.from("social_posts").delete().eq("id", item.id).select("id").single();
+        if (error || !removed) { showError("This Instagram post could not be removed. Please try again."); return; }
+      }
+      const next = social.filter((entry) => entry !== item);
+      setSocial(next); if (!supabaseConfigured) save("cai-social", next);
+      if (socialForm.id === item.id) setSocialForm(EMPTY_SOCIAL);
+      showNotice("Instagram post removed.");
+    } finally { setBusyKey(""); }
   };
   const addAtt = async (e: React.FormEvent) => {
-    e.preventDefault(); setErr("");
-    if (!attName.trim()) return;
+    e.preventDefault(); clearMessages();
+    if (!attName.trim()) { showError("Add a student name or register number before marking attendance."); return; }
+    setBusyKey("attendance-save");
     const eventTitle = attEvent.trim() || "General attendance";
-    if (supabaseConfigured && supabase) {
-      const { data: created, error } = await supabase.from("attendance").insert({ event_title: eventTitle, student: attName.trim(), present: true, marked_by: userId || null }).select("id,event_title,student,present").single();
-      if (error || !created) { setErr(`Attendance was not saved: ${error?.message || "Supabase returned no saved row."}`); return; }
-      setAtt((current) => [{ id: created.id, name: created.student, present: created.present, eventTitle: created.event_title }, ...current]);
-    } else {
-      const next = [...att, { name: attName.trim(), present: true, eventTitle }]; setAtt(next); save("cai-attendance", next);
-    }
-    setAttName("");
+    try {
+      if (supabaseConfigured && supabase) {
+        const { data: created, error } = await supabase.from("attendance").insert({ event_title: eventTitle, student: attName.trim(), present: true, marked_by: userId || null }).select("id,event_title,student,present").single();
+        if (error || !created) { showError("Attendance could not be saved. Please try again."); return; }
+        setAtt((current) => [{ id: created.id, name: created.student, present: created.present, eventTitle: created.event_title }, ...current]);
+        showNotice("Attendance marked present.");
+      } else {
+        const next = [...att, { name: attName.trim(), present: true, eventTitle }]; setAtt(next); save("cai-attendance", next); showNotice("Attendance marked present in this preview.");
+      }
+      setAttName("");
+    } finally { setBusyKey(""); }
   };
-  const toggleAttendance = async (index: number) => {
-    const item = att[index];
-    if (supabaseConfigured && supabase && item.id) {
-      const { data: updated, error } = await supabase.from("attendance").update({ present: !item.present }).eq("id", item.id).select("id,present").single();
-      if (error || !updated) { setErr(`Attendance was not updated: ${error?.message || "no matching record was updated."}`); return; }
-    }
-    const next = att.map((entry, i) => i === index ? { ...entry, present: !entry.present } : entry);
-    setAtt(next); if (!supabaseConfigured) save("cai-attendance", next);
+  const toggleAttendance = async (item: (typeof att)[number]) => {
+    if (!item.id && isCloud) return;
+    const localId = item.id || `${item.name}-${item.eventTitle}`;
+    setBusyKey(`attendance-${localId}`); clearMessages();
+    try {
+      if (supabaseConfigured && supabase && item.id) {
+        const { data: updated, error } = await supabase.from("attendance").update({ present: !item.present }).eq("id", item.id).select("id,present").single();
+        if (error || !updated) { showError("Attendance could not be updated. Please try again."); return; }
+      }
+      const next = att.map((entry) => entry === item ? { ...entry, present: !entry.present } : entry);
+      setAtt(next); if (!supabaseConfigured) save("cai-attendance", next);
+      showNotice(`${item.name} marked ${item.present ? "absent" : "present"}.`);
+    } finally { setBusyKey(""); }
   };
   const exportAttendance = () => {
     const csv = [["Event", "Name", "Status"], ...att.map((a) => [a.eventTitle, a.name, a.present ? "Present" : "Absent"])].map((r) => r.map(csvCell).join(",")).join("\n");
     download("cai-attendance.csv", new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }));
   };
-  const removeDoc = async (index: number) => {
-    const item = docs[index];
-    if (supabaseConfigured && supabase && item.id) {
-      if (item.storagePath) {
-        const { error } = await supabase.storage.from("documents").remove([item.storagePath]);
-        if (error) { setErr(`File was not removed: ${error.message}`); return; }
+  const removeDoc = async (item: (typeof docs)[number]) => {
+    if (!window.confirm(`Remove "${item.name}"? This cannot be undone.`)) return;
+    setBusyKey(`doc-remove-${item.id || item.name}`); clearMessages();
+    try {
+      if (supabaseConfigured && supabase && item.id) {
+        if (item.storagePath) {
+          const { error } = await supabase.storage.from("documents").remove([item.storagePath]);
+          if (error) { showError("This file could not be removed. Please try again."); return; }
+        }
+        const { data: removed, error } = await supabase.from("documents").delete().eq("id", item.id).select("id").single();
+        if (error || !removed) { showError("This file record could not be removed. Please try again."); return; }
       }
-      const { data: removed, error } = await supabase.from("documents").delete().eq("id", item.id).select("id").single();
-      if (error || !removed) { setErr(`File record was not removed: ${error?.message || "no matching file record was deleted."}`); return; }
-    }
-    const next = docs.filter((_, i) => i !== index); setDocs(next);
-    if (!supabaseConfigured) save("cai-docs", next);
+      const next = docs.filter((entry) => entry !== item); setDocs(next);
+      if (!supabaseConfigured) save("cai-docs", next);
+      showNotice("Document removed.");
+    } finally { setBusyKey(""); }
   };
   const openDocument = async (item: typeof docs[number]) => {
     if (!supabase || !item.storagePath) return;
-    const { data, error } = await supabase.storage.from("documents").createSignedUrl(item.storagePath, 60);
-    if (error || !data?.signedUrl) { setErr(`Secure download link could not be created: ${error?.message || "unknown error"}`); return; }
-    window.location.assign(data.signedUrl);
+    setBusyKey(`doc-open-${item.id || item.name}`); clearMessages();
+    try {
+      const { data, error } = await supabase.storage.from("documents").createSignedUrl(item.storagePath, 60);
+      if (error || !data?.signedUrl) { showError("A secure download link could not be created. Please try again."); return; }
+      window.location.assign(data.signedUrl);
+    } finally { setBusyKey(""); }
   };
   const onFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setUploadingDocs(true); clearMessages();
     const files = [...(e.target.files || [])];
     const limit = 100 * 1024 * 1024;
     const accepted = files.filter((file) => file.size <= limit);
@@ -321,11 +548,11 @@ export default function AdminPage() {
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-120) || "document";
         const path = `${userId}/${crypto.randomUUID()}-${safeName}`;
         const { data, error } = await supabase.storage.from("documents").upload(path, file, { upsert: false, contentType: file.type || "application/octet-stream" });
-        if (error || !data) { errors.push(`${file.name}: ${error?.message || "upload failed"}`); continue; }
+        if (error || !data) { errors.push(`${file.name} could not be uploaded.`); continue; }
         const { data: record, error: recordError } = await supabase.from("documents").insert({ name: file.name, storage_path: data.path, size_bytes: file.size, mime: file.type || "file", uploaded_by: userId }).select("id,name,storage_path,size_bytes,mime").single();
         if (recordError || !record) {
           await supabase.storage.from("documents").remove([data.path]);
-          errors.push(`${file.name}: metadata was not saved (${recordError?.message || "unknown error"})`); continue;
+          errors.push(`${file.name} was uploaded but its record could not be saved.`); continue;
         }
         added.push({ id: record.id, name: record.name, size: Number(record.size_bytes), type: record.mime || "file", storagePath: record.storage_path });
       }
@@ -335,6 +562,8 @@ export default function AdminPage() {
       setDocs(next); save("cai-docs", next);
     }
     setFileError(errors.join(" "));
+    if (!errors.length && accepted.length) showNotice(accepted.length === 1 ? "Document uploaded." : `${accepted.length} documents uploaded.`);
+    setUploadingDocs(false);
     e.target.value = "";
   };
   const exportCsv = () => {
@@ -362,256 +591,364 @@ export default function AdminPage() {
   };
 
   const saveTable = async () => {
-    setErr("");
+    clearMessages(); setSavingTable(true);
     const title = tableTitle.trim() || "CAI data table";
-    if (supabaseConfigured && supabase) {
-      if (activeTableId) {
-        const { data: updated, error } = await supabase.from("doc_tables").update({ title, data: table, updated_at: new Date().toISOString() }).eq("id", activeTableId).select("id").single();
-        if (error || !updated) { setErr(`Table was not saved: ${error?.message || "no matching table was updated."}`); return; }
+    try {
+      if (supabaseConfigured && supabase) {
+        if (activeTableId) {
+          const { data: updated, error } = await supabase.from("doc_tables").update({ title, data: table, updated_at: new Date().toISOString() }).eq("id", activeTableId).select("id").single();
+          if (error || !updated) { showError("This table could not be saved. Please try again."); return; }
+        } else {
+          const { data, error } = await supabase.from("doc_tables").insert({ title, data: table, created_by: userId || null }).select("id,title,data,updated_at").single();
+          if (error || !data) { showError("This table could not be saved. Please try again."); return; }
+          setActiveTableId(data.id); setTableTitle(data.title);
+        }
+        save("cai-table", table);
+        showNotice("Table saved.");
       } else {
-        const { data, error } = await supabase.from("doc_tables").insert({ title, data: table, created_by: userId || null }).select("id,title,data,updated_at").single();
-        if (error || !data) { setErr(`Table was not saved: ${error?.message || "unknown error"}`); return; }
-        setActiveTableId(data.id); setTableTitle(data.title);
+        save("cai-table", table); showNotice("Table saved in this preview.");
       }
-      save("cai-table", table);
-    } else {
-      save("cai-table", table);
-    }
+    } finally { setSavingTable(false); }
   };
   const addTableColumn = () => setTable(table.map((row) => [...row, ""]));
-  const inputCls = "w-full rounded-xl bg-white/5 border border-white/15 px-4 py-3 placeholder:text-white/45";
-  const btnCls = "rounded-full bg-[#b69143] px-5 py-2.5 font-semibold text-[#00001c] hover:bg-white transition-colors";
+  if (authLoading) {
+    return (
+      <AdminLoginShell>
+        <Link href="/" className="admin-back">← Back to site</Link>
+        <AdminBrandMark className="admin-login-mark" />
+        <p className="admin-kicker">Centre for Artificial Intelligence · Lavasa</p>
+        <h1>CAI Admin</h1>
+        <div className="admin-skeleton-card" role="status" aria-live="polite" aria-label="Loading admin session">
+          <span className="sr-only">Checking your CAI admin session…</span>
+        </div>
+      </AdminLoginShell>
+    );
+  }
 
-  if (authLoading) return <main className="min-h-screen grid place-items-center bg-[#00001c] px-4 text-white"><p role="status">Checking CAI admin session…</p></main>;
-
-  if (!role) return (
-    <main className="min-h-screen grid place-items-center bg-[#00001c] px-4 py-16">
-      <div className="w-full max-w-md rounded-3xl border border-white/12 bg-[#121826] p-8">
-        <Link href="/" className="text-sm text-[#d9b45b] underline underline-offset-4">← Back to site</Link>
-        <h1 className="font-display mt-4 text-3xl font-bold">CAI Admin</h1>
-        <p className="mt-2 text-sm text-amber-200 bg-amber-400/10 border border-amber-300/30 rounded-xl px-3 py-2">
-          {supabaseConfigured
-            ? "Supabase Auth is enabled. Sign in with the account password assigned by the CAI project owner."
-            : process.env.NODE_ENV === "production"
-              ? "Admin sign-in is not connected yet. Demo access is disabled in production — connect Supabase Auth to enable admin login."
-              : "DEMO MODE (development only): local-only data, no Supabase backend."}
-        </p>
-        {(supabaseConfigured || process.env.NODE_ENV === "development") ? (
-        <>
-        <form onSubmit={login} className="mt-6 space-y-4">
-          {supabaseConfigured ? (
-            <div>
-              <label htmlFor="auth-email" className="mb-1 block text-sm font-semibold">Account email</label>
-              <input id="auth-email" type="email" required value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} className={inputCls} autoComplete="username" />
-            </div>
-          ) : (
-            <div>
-              <label htmlFor="u" className="mb-1 block text-sm font-semibold">Demo role</label>
-              <select id="u" value={user} onChange={(e) => { setUser(e.target.value); setPw(""); }} className={inputCls + " [&>option]:text-black"}>
-                <option value="root">root</option>
-                <option value="documentation">documentation</option>
-                <option value="media">media</option>
-              </select>
-            </div>
-          )}
-          <div>
-            <label htmlFor="p" className="block text-sm font-semibold mb-1">Password</label>
-            <input id="p" type="password" required value={pw} onChange={(e) => setPw(e.target.value)} className={inputCls} autoComplete="current-password" />
-          </div>
-          {err && <p role="alert" className="text-sm text-red-300">{err}</p>}
-          <button type="submit" className={btnCls + " w-full"}>{supabaseConfigured ? "Sign in" : `Sign in as ${USERS[user]?.label.split(" —")[0]}`}</button>
-        </form>
-        <p className="mt-4 text-xs text-white/60">{supabaseConfigured ? "Use the email assigned to your CAI role. Access is checked against the Supabase profile." : "Development-only placeholders: root / documentation / media; passwords come from .env.development.local."}</p>
-        </>
+  if (!role) {
+    const demoAvailable = !supabaseConfigured && process.env.NODE_ENV === "development";
+    return (
+      <AdminLoginShell>
+        <Link href="/" className="admin-back">← Back to site</Link>
+        <AdminBrandMark className="admin-login-mark" />
+        <p className="admin-kicker">Centre for Artificial Intelligence · Lavasa</p>
+        <h1>Admin sign in</h1>
+        <p className="admin-muted">Sign in with the account assigned to your CAI role.</p>
+        {demoAvailable ? (
+          <p className="admin-note" role="note">Local preview only: sign in with a demo role. Data stays in this browser.</p>
         ) : null}
-      </div>
-    </main>
-  );
-
-  const can = (r: Role) => role === "root" || role === r;
+        {!supabaseConfigured && process.env.NODE_ENV === "production" ? (
+          <p className="admin-note" role="status">Online admin sign-in is not connected yet. Please try again later.</p>
+        ) : null}
+        {(supabaseConfigured || demoAvailable) ? (
+          <>
+            <form onSubmit={login} className="admin-form" aria-busy={signingIn}>
+              {supabaseConfigured ? (
+                <div>
+                  <label htmlFor="auth-email">Account email</label>
+                  <input id="auth-email" type="email" required value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} className="admin-input" autoComplete="username" inputMode="email" disabled={signingIn} />
+                </div>
+              ) : (
+                <div>
+                  <label htmlFor="demo-role">Demo role</label>
+                  <select id="demo-role" value={user} onChange={(e) => { setUser(e.target.value); setPw(""); }} disabled={signingIn}>
+                    {DEMO_ROLES.map((demoRole) => <option key={demoRole} value={demoRole}>{roleLabel(demoRole)}</option>)}
+                  </select>
+                </div>
+              )}
+              <div>
+                <label htmlFor="admin-password">Password</label>
+                <input id="admin-password" type="password" required value={pw} onChange={(e) => setPw(e.target.value)} className="admin-input" autoComplete="current-password" disabled={signingIn} />
+              </div>
+              {err ? <p role="alert" className="admin-alert">{err}</p> : null}
+              <button type="submit" className="admin-primary w-full" disabled={signingIn}>
+                {signingIn ? "Signing in…" : supabaseConfigured ? "Sign in" : `Sign in as ${USERS[user]?.label.split(" —")[0]}`}
+              </button>
+            </form>
+            <p className="fine" style={{ marginTop: 18 }}>Use the email assigned to your role. Access is checked against your CAI admin profile.</p>
+          </>
+        ) : null}
+      </AdminLoginShell>
+    );
+  }
 
   return (
-    <main className="min-h-screen bg-[#00001c] px-4 py-10">
-      <div className="mx-auto w-full max-w-5xl">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <Link href="/" className="text-sm text-[#d9b45b] underline underline-offset-4">← Back to site</Link>
-            <h1 className="font-display mt-2 text-3xl font-bold capitalize">{role} panel</h1>
-            <p className="text-sm text-white/55">{supabaseConfigured ? "Connected to Supabase. Changes save to the shared project database." : "Demo mode — connect Supabase (docs/SUPABASE.md) to make this persistent and secure."}</p>
-          </div>
-          <button type="button" onClick={logout} className="rounded-full border border-white/25 px-5 py-2.5 font-semibold hover:border-[#d9b45b]">Log out</button>
-        </div>
-        {err && <p role="alert" className="mt-4 rounded-lg border border-red-300/40 bg-red-950/30 px-4 py-3 text-sm text-red-200">{err}</p>}
-        {dataLoading && <p role="status" aria-live="polite" className="mt-4 text-sm text-white/70">Loading shared CAI data…</p>}
-
-        {can("media") && (
-          <section className="mt-8 rounded-3xl border border-white/12 bg-[#121826] p-6" aria-labelledby="ev-h">
-            <h2 id="ev-h" className="font-display text-2xl font-bold">Upcoming events <span className="text-sm font-normal text-white/50">(Media &amp; Graphics, Root)</span></h2>
-            <form onSubmit={addEvent} className="mt-4 grid gap-3 md:grid-cols-3">
-              <div><label htmlFor="evt" className="block text-sm font-semibold mb-1">Title</label><input id="evt" required value={evForm.title} onChange={(e) => setEvForm({ ...evForm, title: e.target.value })} className={inputCls} placeholder="AI bootcamp" /></div>
-              <div><label htmlFor="evd" className="block text-sm font-semibold mb-1">Date</label><input id="evd" type="date" required value={evForm.date} onChange={(e) => setEvForm({ ...evForm, date: e.target.value })} className={inputCls} /></div>
-              <div><label htmlFor="evx" className="block text-sm font-semibold mb-1">Details</label><input id="evx" value={evForm.detail} onChange={(e) => setEvForm({ ...evForm, detail: e.target.value })} className={inputCls} placeholder="Venue, who can join…" /></div>
-              <div className="md:col-span-3"><button type="submit" className={btnCls}>Publish event to homepage</button></div>
-            </form>
-            <ul className="mt-5 space-y-2 text-white/80">
-              {events.length ? events.map((ev, i) => <li key={`${ev.title}-${i}`} className="flex items-start justify-between gap-4 rounded-xl bg-white/5 px-4 py-3"><span><strong>{ev.title}</strong> · {ev.date} — {ev.detail}</span><button type="button" onClick={() => removeEvent(i)} className="shrink-0 text-sm underline underline-offset-4 hover:text-[#d9b45b]">Remove</button></li>) : <li className="text-white/45">No admin-added events yet.</li>}
-            </ul>
-
-            <div className="mt-8 grid gap-8 border-t border-white/10 pt-8 lg:grid-cols-2">
-              <section aria-labelledby="gallery-h">
-                <h3 id="gallery-h" className="text-lg font-bold">Gallery</h3>
-                <p className="mt-1 text-sm text-white/55">Add a public HTTPS image URL. Drive images must be shared so visitors can view them.</p>
-                <form onSubmit={addGallery} className="mt-4 space-y-3">
-                  <div><label htmlFor="gallery-url" className="mb-1 block text-sm font-semibold">Image URL</label><input id="gallery-url" type="url" required value={galleryForm.src} onChange={(e) => setGalleryForm({ ...galleryForm, src: e.target.value })} className={inputCls} placeholder="https://drive.google.com/thumbnail?id=…&sz=w1600" /></div>
-                  <div><label htmlFor="gallery-caption" className="mb-1 block text-sm font-semibold">Photo caption</label><input id="gallery-caption" required value={galleryForm.caption} onChange={(e) => setGalleryForm({ ...galleryForm, caption: e.target.value })} className={inputCls} placeholder="Students explore an AI vision demo" /></div>
-                  <div className="flex flex-wrap items-end gap-3"><div className="min-w-40 flex-1"><label htmlFor="gallery-tag" className="mb-1 block text-sm font-semibold">Category</label><input id="gallery-tag" value={galleryForm.tag} onChange={(e) => setGalleryForm({ ...galleryForm, tag: e.target.value })} className={inputCls} maxLength={40} /></div><button type="submit" className={btnCls}>Add to gallery</button></div>
-                </form>
-                <ul className="mt-4 space-y-2 text-sm">
-                  {gallery.length ? gallery.map((photo, i) => <li key={`${photo.src}-${i}`} className="flex items-center justify-between gap-3 rounded-lg bg-white/5 px-3 py-2"><span className="min-w-0 truncate">{photo.caption} <span className="text-white/45">· {photo.tag}</span></span><button type="button" onClick={() => removeGallery(i)} className="shrink-0 underline underline-offset-4">Remove</button></li>) : <li className="text-white/45">No additional gallery photos yet.</li>}
-                </ul>
-              </section>
-
-              <section aria-labelledby="newsletter-h">
-                <h3 id="newsletter-h" className="text-lg font-bold">Newsletter</h3>
-                <p className="mt-1 text-sm text-white/55">Publish an issue directly to the public dispatch list.</p>
-                <form onSubmit={addIssue} className="mt-4 space-y-3">
-                  <div><label htmlFor="issue-title" className="mb-1 block text-sm font-semibold">Headline</label><input id="issue-title" required value={issueForm.title} onChange={(e) => setIssueForm({ ...issueForm, title: e.target.value })} className={inputCls} placeholder="What we built this month" /></div>
-                  <div><label htmlFor="issue-date" className="mb-1 block text-sm font-semibold">Issue date</label><input id="issue-date" type="date" required value={issueForm.date} onChange={(e) => setIssueForm({ ...issueForm, date: e.target.value })} className={inputCls} /></div>
-                  <div><label htmlFor="issue-excerpt" className="mb-1 block text-sm font-semibold">Short summary</label><textarea id="issue-excerpt" required rows={2} value={issueForm.excerpt} onChange={(e) => setIssueForm({ ...issueForm, excerpt: e.target.value })} className={inputCls} maxLength={320} /></div>
-                  <div><label htmlFor="issue-body" className="mb-1 block text-sm font-semibold">Body paragraphs</label><textarea id="issue-body" rows={4} value={issueForm.body} onChange={(e) => setIssueForm({ ...issueForm, body: e.target.value })} className={inputCls} placeholder="One paragraph per line" /></div>
-                  <button type="submit" className={btnCls}>Publish issue</button>
-                </form>
-                <ul className="mt-4 space-y-2 text-sm">
-                  {issues.length ? issues.map((issue, i) => <li key={`${issue.slug}-${i}`} className="flex items-center justify-between gap-3 rounded-lg bg-white/5 px-3 py-2"><span className="min-w-0 truncate">{issue.title} <span className="text-white/45">· {issue.date}</span></span><button type="button" onClick={() => removeIssue(i)} className="shrink-0 underline underline-offset-4">Remove</button></li>) : <li className="text-white/45">No new issues yet.</li>}
-                </ul>
-              </section>
-
-              <section className="lg:col-span-2" aria-labelledby="social-admin-h">
-                <h3 id="social-admin-h" className="text-lg font-bold">Instagram posts</h3>
-                <p className="mt-1 text-sm text-white/55">Pin official post or reel links. The site never pretends to have a live feed; real API sync can be enabled when Meta access is available.</p>
-                <form onSubmit={addSocialPost} className="mt-4 grid gap-3 md:grid-cols-2">
-                  <div><label htmlFor="social-url" className="mb-1 block text-sm font-semibold">Instagram post / reel URL</label><input id="social-url" type="url" required value={socialForm.url} onChange={(e) => setSocialForm({ ...socialForm, url: e.target.value })} className={inputCls} placeholder="https://www.instagram.com/p/…/" /></div>
-                  <div><label htmlFor="social-date" className="mb-1 block text-sm font-semibold">Post date</label><input id="social-date" type="date" required value={socialForm.postedAt} onChange={(e) => setSocialForm({ ...socialForm, postedAt: e.target.value })} className={inputCls} /></div>
-                  <div><label htmlFor="social-caption" className="mb-1 block text-sm font-semibold">Caption</label><input id="social-caption" value={socialForm.caption} onChange={(e) => setSocialForm({ ...socialForm, caption: e.target.value })} className={inputCls} maxLength={160} /></div>
-                  <div><label htmlFor="social-image" className="mb-1 block text-sm font-semibold">Preview image URL (optional)</label><input id="social-image" type="url" value={socialForm.imageUrl} onChange={(e) => setSocialForm({ ...socialForm, imageUrl: e.target.value })} className={inputCls} placeholder="https://…" /></div>
-                  <div className="md:col-span-2"><button type="submit" className={btnCls}>Pin Instagram post</button></div>
-                </form>
-                <ul className="mt-4 space-y-2 text-sm">
-                  {social.length ? social.map((post, i) => <li key={`${post.url}-${i}`} className="flex items-center justify-between gap-3 rounded-lg bg-white/5 px-3 py-2"><a href={post.url} target="_blank" rel="noreferrer" className="min-w-0 truncate underline underline-offset-4">{post.caption || post.url} · {post.postedAt}</a><button type="button" onClick={() => removeSocialPost(i)} className="shrink-0 underline underline-offset-4">Remove</button></li>) : <li className="text-white/45">No posts pinned yet.</li>}
-                </ul>
-              </section>
-            </div>
-            <p className="mt-6 text-xs text-white/45">{supabaseConfigured ? "Changes are saved to Supabase and appear on the public site after refresh." : "Demo mode stores these changes in this browser only. Connect Supabase before using this with multiple staff accounts or publishing publicly."}</p>
-          </section>
-        )}
-
-        {can("documentation") && (
-          <section className="mt-8 rounded-3xl border border-white/12 bg-[#121826] p-6" aria-labelledby="doc-h">
-            <h2 id="doc-h" className="font-display text-2xl font-bold">Documentation <span className="text-sm font-normal text-white/50">(Documentation, Root)</span></h2>
-            <div className="mt-6 grid gap-8 lg:grid-cols-2">
-              <div>
-                <h3 className="font-bold">Attendance</h3>
-                <form onSubmit={addAtt} className="mt-3 space-y-3">
-                  <div>
-                    <label htmlFor="attn" className="mb-1 block text-sm font-semibold">Student name</label>
-                    <input id="attn" required value={attName} onChange={(e) => setAttName(e.target.value)} className={inputCls} placeholder="Student name / register no." />
-                  </div>
-                  <div>
-                    <label htmlFor="att-event" className="mb-1 block text-sm font-semibold">Event or session</label>
-                    <input id="att-event" value={attEvent} onChange={(e) => setAttEvent(e.target.value)} className={inputCls} placeholder="General attendance" />
-                  </div>
-                  <button type="submit" className={btnCls}>Mark present</button>
-                </form>
-                <button type="button" onClick={exportAttendance} disabled={!att.length} className="mt-3 rounded-full border border-white/25 px-4 py-2 text-sm font-semibold hover:border-[#d9b45b] disabled:cursor-not-allowed disabled:opacity-45">Export attendance CSV</button>
-                <ul className="mt-4 space-y-2">
-                  {att.length ? att.map((a, i) => (
-                    <li key={a.id ?? `${a.name}-${i}`} className="flex items-center justify-between gap-3 rounded-xl bg-white/5 px-4 py-2.5">
-                      <span>
-                        <span className="block font-semibold">{a.name}</span>
-                        <span className="block text-xs text-white/50">{a.eventTitle}</span>
-                      </span>
-                      <button type="button" aria-pressed={a.present} aria-label={`${a.present ? "Mark absent" : "Mark present"} for ${a.name}, ${a.eventTitle}`} className="shrink-0 rounded-full border border-white/20 px-3 py-2 text-sm font-semibold hover:border-[#d9b45b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d9b45b]"
-                        onClick={() => toggleAttendance(i)}>
-                        {a.present ? "Present · Undo" : "Absent · Mark present"}
-                      </button>
-                    </li>)) : <li className="text-white/45">Nobody marked yet.</li>}
-                </ul>
-              </div>
-              <div>
-                <h3 className="font-bold">Document uploads <span className="font-normal text-white/50 text-sm">(100 MiB per file; {supabaseConfigured ? "private Supabase Storage" : "demo stores names only"})</span></h3>
-                <p id="fup-hint" className="mt-2 text-sm text-white/65">PDFs, spreadsheets, documents or other files. {supabaseConfigured ? "Files are private and available only to Documentation and Root users." : "No file contents are uploaded in demo mode."}</p>
-                <label htmlFor="fup" className="mt-3 block min-h-16 cursor-pointer rounded-xl border border-dashed border-white/25 px-4 py-6 text-center text-white/75 hover:border-[#d9b45b] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#d9b45b]">
-                  Choose files (max 100 MiB each)
-                  <input id="fup" type="file" multiple aria-describedby="fup-hint" className="sr-only" onChange={onFiles} />
-                </label>
-                {fileError && <p role="alert" className="mt-2 text-sm text-red-300">{fileError}</p>}
-                <ul className="mt-3 space-y-1.5 text-sm text-white/75">
-                  {docs.length ? docs.map((d, i) => (
-                    <li key={d.id ?? `${d.name}-${i}`} className="flex items-center justify-between gap-3">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="min-w-0 truncate">{d.name} <span className="text-white/60">({(d.size / 1024).toFixed(1)} KB · {d.type})</span></span>
-                        {d.storagePath && (
-                          <button type="button" onClick={() => openDocument(d)} aria-label={`Open ${d.name}`} className="shrink-0 underline underline-offset-4 hover:text-[#d9b45b]">Open</button>
-                        )}
-                      </span>
-                      <button type="button" onClick={() => removeDoc(i)} aria-label={`Remove ${d.name}`} className="shrink-0 underline underline-offset-4">Remove</button>
-                    </li>)) : <li className="text-white/55">No document records yet.</li>}
-                </ul>
-              </div>
-            </div>
-            <div className="mt-8">
-              <h3 className="font-bold">Custom data table → export</h3>
-              <p className="text-sm text-white/65">Edit rows and columns in the grid. {supabaseConfigured ? "Save sends the table to the shared Supabase doc_tables table." : "Save stores the table in this browser."} Download it as Excel (.xlsx), PDF or CSV. This demo does not run arbitrary SQL.</p>
-              <div className="mt-4 max-w-md">
-                <label htmlFor="table-title" className="mb-1 block text-sm font-semibold">Table title</label>
-                <input id="table-title" value={tableTitle} onChange={(e) => setTableTitle(e.target.value)} className={inputCls} placeholder="CAI data table" />
-              </div>
-              <div className="mt-3 overflow-x-auto">
-                <table className="w-full border-collapse text-sm">
-                  <tbody>
-                    {table.map((row, r) => (
-                      <tr key={r}>{row.map((cell, c) => {
-                        const CellTag = r === 0 ? "th" : "td";
-                        return (
-                        <CellTag key={c} {...(r === 0 ? { scope: "col" as const } : {})} className="border border-white/12 p-1 font-normal">
-                          <label className="sr-only" htmlFor={`c-${r}-${c}`}>{r === 0 ? `Column ${c + 1} header` : `Row ${r + 1}, column ${c + 1}${row[0] ? ` (${row[0]})` : ""}`}</label>
-                          <input id={`c-${r}-${c}`} value={cell} className="w-full bg-transparent px-2 py-1.5" placeholder={r === 0 ? "Header" : "…"}
-                            onChange={(e) => { const next = table.map((x) => [...x]); next[r][c] = e.target.value; setTable(next); }} />
-                        </CellTag>); })}
-                      </tr>))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className="rounded-full border border-white/25 px-5 py-2.5 font-semibold hover:border-[#d9b45b]" onClick={saveTable}>Save table</button>
-                <button type="button" className={btnCls} onClick={exportXlsx}>Export Excel (.xlsx)</button>
-                <button type="button" className="rounded-full border border-white/25 px-5 py-2.5 font-semibold hover:border-[#d9b45b]" onClick={exportPdf}>Export PDF</button>
-                <button type="button" className="rounded-full border border-white/25 px-5 py-2.5 font-semibold hover:border-[#d9b45b]" onClick={exportCsv}>Export CSV</button>
-                <button type="button" className="rounded-full border border-white/25 px-5 py-2.5 font-semibold hover:border-[#d9b45b]" onClick={() => setTable([...table, Array(table[0].length).fill("")])}>+ Add row</button>
-                <button type="button" className="rounded-full border border-white/25 px-5 py-2.5 font-semibold hover:border-[#d9b45b]" onClick={addTableColumn}>+ Add column</button>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {role === "root" && (
-          <section className="mt-8 rounded-3xl border border-[#d9b45b]/40 bg-[#121826] p-6" aria-labelledby="root-h">
-            <h2 id="root-h" className="font-display text-2xl font-bold">Root <span className="text-sm font-normal text-white/50">(everything)</span></h2>
-            <div className="mt-4 grid gap-4 md:grid-cols-3">
-              <div className="rounded-2xl bg-white/5 p-4"><p className="font-display text-3xl font-bold">{subs.length}</p><p className="text-white/60 text-sm">Newsletter subscribers{supabaseConfigured ? " (shared project list)" : " (this browser)"}</p>
-                {subs.map((s, i) => <p key={i} className="mt-1 text-xs text-white/50">{s.email}</p>)}</div>
-              <div className="rounded-2xl bg-white/5 p-4"><p className="font-display text-3xl font-bold">{events.length + att.length + docs.length}</p><p className="text-white/60 text-sm">{supabaseConfigured ? "Loaded events, attendance and document records" : "Demo records created in this browser"}</p></div>
-              <div className="rounded-2xl bg-white/5 p-4"><p className="font-bold">Accounts</p>
-                <ul className="mt-1 text-sm text-white/70"><li>root — full access</li><li>documentation — own page</li><li>media — events/gallery</li></ul>
-                <p className="mt-2 text-xs text-amber-200">Use strong, unique passwords for all three accounts before launch.</p></div>
-            </div>
-          </section>
-        )}
-
-        {["root", "documentation", "media"].filter((r) => !can(r as Role)).length > 0 && (
-          <p className="mt-6 text-sm text-white/45">Locked for your role: {["root", "documentation", "media"].filter((r) => !can(r as Role)).join(", ")}. Root sees everything.</p>
-        )}
+    <AdminPanelShell role={role} activeSection={activeSection} onSectionChange={changeSection} onLogout={logout} loggingOut={loggingOut}>
+      <div className="admin-main-head">
+        <p className="admin-kicker">{roleLabel(role)} panel</p>
+        <h1>{sectionLabel}</h1>
+        <p className="admin-muted">{isCloud ? "Changes save to the shared CAI project and appear on the public site when published." : "Local preview: changes are stored in this browser only."}</p>
       </div>
-    </main>
+      {dataLoading ? <p role="status" aria-live="polite" className="admin-muted">Loading CAI data…</p> : null}
+      {err ? <p role="alert" className="admin-alert">{err}</p> : null}
+      {notice ? <p role="status" className="admin-success">{notice}</p> : null}
+
+      {activeSection === "overview" && role === "root" ? (
+        <>
+          <AdminCard title="Centre at a glance" description="A quick view of the content currently managed by the Centre.">
+            <div className="admin-stats">
+              <div className="admin-stat"><strong>{publishedCount}</strong><span>Published items across events, gallery, and newsletters</span></div>
+              <div className="admin-stat"><strong>{events.length}</strong><span>Events in the calendar, including drafts</span></div>
+              <div className="admin-stat"><strong>{subs.length}</strong><span>Newsletter subscribers{isCloud ? "" : " in this preview"}</span></div>
+            </div>
+            <div className="admin-actions">
+              <button type="button" className="admin-primary small" onClick={() => openOverviewSection("events")}>Manage events</button>
+              <button type="button" className="admin-secondary" onClick={() => openOverviewSection("gallery")}>Manage gallery</button>
+              <button type="button" className="admin-secondary" onClick={() => openOverviewSection("newsletters")}>Manage newsletters</button>
+              <button type="button" className="admin-secondary" onClick={() => openOverviewSection("subscribers")}>View subscribers</button>
+            </div>
+          </AdminCard>
+          <AdminCard title="Accounts and access" description="Passwords are managed by the project owner. Staff sign in with unique, strong passwords.">
+            <div className="admin-list">
+              <div className="admin-row"><div className="admin-row-main"><strong>Root</strong><p>Full access, including subscribers and all content areas.</p></div><span className="admin-badge">All sections</span></div>
+              <div className="admin-row"><div className="admin-row-main"><strong>Media &amp; Graphics</strong><p>Events, gallery, newsletters, and Instagram posts.</p></div><span className="admin-badge">Public content</span></div>
+              <div className="admin-row"><div className="admin-row-main"><strong>Documentation</strong><p>Attendance, private documents, and data tables.</p></div><span className="admin-badge">Records</span></div>
+            </div>
+          </AdminCard>
+        </>
+      ) : null}
+
+      {activeSection === "events" && can("media") ? (
+        <AdminCard
+          title={editingEvent ? "Edit event" : "Events"}
+          description="Create a programme, save it as a draft, or publish it to the public calendar. Dates appear only when you set them."
+          action={editingEvent ? <button type="button" className="admin-secondary" onClick={() => setEvForm(EMPTY_EVENT)} disabled={busyKey === "event-save"}>Cancel edit</button> : undefined}
+        >
+          <form onSubmit={saveEvent} className="admin-form" aria-busy={busyKey === "event-save"}>
+            <div className="admin-fields">
+              <div className="admin-field"><span id="evt-label">Event title</span><input id="evt" aria-labelledby="evt-label" required value={evForm.title} onChange={(e) => setEvForm({ ...evForm, title: e.target.value })} placeholder="AI bootcamp" disabled={busyKey === "event-save"} /></div>
+              <div className="admin-field"><span id="evd-label">Date (optional until confirmed)</span><input id="evd" aria-labelledby="evd-label" type="date" value={evForm.date} onChange={(e) => setEvForm({ ...evForm, date: e.target.value })} disabled={busyKey === "event-save"} /></div>
+              <div className="admin-field"><span id="evvenue-label">Venue</span><input id="evvenue" aria-labelledby="evvenue-label" value={evForm.venue} onChange={(e) => setEvForm({ ...evForm, venue: e.target.value })} placeholder="Innovation Centre, Lavasa" disabled={busyKey === "event-save"} /></div>
+              <div className="admin-field"><label className="admin-check" htmlFor="ev-published"><input id="ev-published" type="checkbox" checked={evForm.published} onChange={(e) => setEvForm({ ...evForm, published: e.target.checked })} disabled={busyKey === "event-save"} />Publish to homepage</label></div>
+              <div className="admin-field wide"><label htmlFor="evx">Details</label><textarea id="evx" value={evForm.detail} onChange={(e) => setEvForm({ ...evForm, detail: e.target.value })} placeholder="Who can join, what to bring, and programme notes…" disabled={busyKey === "event-save"} /></div>
+            </div>
+            <div className="admin-actions">
+              <button type="submit" className="admin-primary" disabled={busyKey === "event-save"}>{busyKey === "event-save" ? "Saving…" : editingEvent ? "Save event" : evForm.published ? "Publish event" : "Save draft"}</button>
+              {editingEvent ? <button type="button" className="admin-secondary" onClick={() => setEvForm(EMPTY_EVENT)} disabled={busyKey === "event-save"}>Cancel</button> : null}
+            </div>
+          </form>
+          <div className="admin-list" aria-label="Events list">
+            {events.length ? events.map((item) => (
+              <div className="admin-row" key={item.id || item.title}>
+                <div className="admin-row-main"><strong>{item.title}</strong><p>{[item.date || "Date to be announced", item.venue || "CHRIST Lavasa", item.detail].filter(Boolean).join(" · ")}</p></div>
+                <div className="admin-row-actions">
+                  <PublishedBadge published={item.published} />
+                  <button type="button" className="admin-text-button" onClick={() => editEvent(item)} disabled={busyKey !== ""}>Edit</button>
+                  <button type="button" className="admin-text-button" onClick={() => toggleEventPublished(item)} disabled={busyKey !== ""}>{item.published ? "Move to draft" : "Publish"}</button>
+                  <button type="button" className="admin-text-button danger" onClick={() => removeEvent(item)} disabled={busyKey !== ""}>Remove</button>
+                </div>
+              </div>
+            )) : <p className="admin-empty">No events yet. Add the next confirmed programme or save it as a draft.</p>}
+          </div>
+        </AdminCard>
+      ) : null}
+
+      {activeSection === "gallery" && can("media") ? (
+        <AdminCard
+          title={editingGallery ? "Edit gallery photo" : "Gallery"}
+          description="Upload a photo to CAI Storage or use a public HTTPS URL. Published photos appear in the public gallery."
+          action={editingGallery ? <button type="button" className="admin-secondary" onClick={() => { setGalleryForm(EMPTY_GALLERY); setGalleryFile(null); setGalleryFileError(""); }} disabled={busyKey === "gallery-save"}>Cancel edit</button> : undefined}
+        >
+          <form onSubmit={saveGallery} className="admin-form" aria-busy={busyKey === "gallery-save"}>
+            <div className="admin-fields">
+              <div className="admin-field wide">
+                <label htmlFor="gallery-file">Upload image (optional)</label>
+                <input id="gallery-file" type="file" accept="image/*" onChange={onGalleryFile} disabled={busyKey === "gallery-save"} />
+                <p className="admin-file-meta" id="gallery-file-hint">{galleryFile ? `Selected: ${galleryFile.name} · ${formatBytes(galleryFile.size)}` : "Images up to 20 MiB. Uploading replaces the URL below for new items."}</p>
+                {galleryFileError ? <p role="alert" className="admin-alert">{galleryFileError}</p> : null}
+              </div>
+              <div className="admin-field wide"><label htmlFor="gallery-url">Image URL</label><input id="gallery-url" type="url" value={galleryForm.src} onChange={(e) => setGalleryForm({ ...galleryForm, src: e.target.value })} placeholder="https://drive.google.com/thumbnail?id=…&sz=w1600" disabled={busyKey === "gallery-save"} /></div>
+              <div className="admin-field wide"><label htmlFor="gallery-caption">Photo caption</label><input id="gallery-caption" required value={galleryForm.caption} onChange={(e) => setGalleryForm({ ...galleryForm, caption: e.target.value })} placeholder="Students explore an AI vision demo" disabled={busyKey === "gallery-save"} /></div>
+              <div className="admin-field"><label htmlFor="gallery-tag">Category</label><input id="gallery-tag" value={galleryForm.tag} onChange={(e) => setGalleryForm({ ...galleryForm, tag: e.target.value })} maxLength={40} disabled={busyKey === "gallery-save"} /></div>
+              <div className="admin-field"><label className="admin-check" htmlFor="gallery-published"><input id="gallery-published" type="checkbox" checked={galleryForm.published} onChange={(e) => setGalleryForm({ ...galleryForm, published: e.target.checked })} disabled={busyKey === "gallery-save"} />Publish photo</label></div>
+            </div>
+            <div className="admin-actions">
+              <button type="submit" className="admin-primary" disabled={busyKey === "gallery-save"}>{busyKey === "gallery-save" ? "Saving…" : editingGallery ? "Save photo" : galleryForm.published ? "Publish photo" : "Save draft"}</button>
+              {editingGallery ? <button type="button" className="admin-secondary" onClick={() => { setGalleryForm(EMPTY_GALLERY); setGalleryFile(null); setGalleryFileError(""); }} disabled={busyKey === "gallery-save"}>Cancel</button> : null}
+            </div>
+          </form>
+          <div className="admin-list" aria-label="Gallery list">
+            {gallery.length ? gallery.map((photo) => (
+              <div className="admin-row admin-thumbnail-row" key={photo.id || photo.src}>
+                {photo.src ? <Image className="admin-row-thumb" src={photo.src} alt="" width={208} height={152} loading="lazy" sizes="104px" unoptimized={!photo.src.startsWith("/") && !photo.src.includes(".supabase.co") && !photo.src.includes("googleusercontent.com") && !photo.src.includes("drive.google.com")} /> : null}
+                <div className="admin-row-main"><strong>{photo.caption}</strong><p>{photo.tag}</p></div>
+                <div className="admin-row-actions">
+                  <PublishedBadge published={photo.published} />
+                  <button type="button" className="admin-text-button" onClick={() => editGallery(photo)} disabled={busyKey !== ""}>Edit</button>
+                  <button type="button" className="admin-text-button" onClick={() => toggleGalleryPublished(photo)} disabled={busyKey !== ""}>{photo.published ? "Draft" : "Publish"}</button>
+                  <button type="button" className="admin-text-button danger" onClick={() => removeGallery(photo)} disabled={busyKey !== ""}>Remove</button>
+                </div>
+              </div>
+            )) : <p className="admin-empty">No gallery photos yet. Upload the first Centre event photo above.</p>}
+          </div>
+        </AdminCard>
+      ) : null}
+
+      {activeSection === "newsletters" && can("media") ? (
+        <AdminCard
+          title={editingIssue ? "Edit newsletter issue" : "Newsletters"}
+          description="Write the next CAI dispatch. Drafts stay private until you publish them."
+          action={editingIssue ? <button type="button" className="admin-secondary" onClick={() => setIssueForm(EMPTY_ISSUE)} disabled={busyKey === "issue-save"}>Cancel edit</button> : undefined}
+        >
+          <form onSubmit={saveIssue} className="admin-form" aria-busy={busyKey === "issue-save"}>
+            <div className="admin-fields">
+              <div className="admin-field"><label htmlFor="issue-title">Headline</label><input id="issue-title" required value={issueForm.title} onChange={(e) => setIssueForm({ ...issueForm, title: e.target.value })} placeholder="What we built this month" disabled={busyKey === "issue-save"} /></div>
+              <div className="admin-field"><label htmlFor="issue-date">Issue date</label><input id="issue-date" type="date" required value={issueForm.date} onChange={(e) => setIssueForm({ ...issueForm, date: e.target.value })} disabled={busyKey === "issue-save"} /></div>
+              <div className="admin-field wide"><label htmlFor="issue-excerpt">Short summary</label><textarea id="issue-excerpt" required rows={2} value={issueForm.excerpt} onChange={(e) => setIssueForm({ ...issueForm, excerpt: e.target.value })} maxLength={320} disabled={busyKey === "issue-save"} /></div>
+              <div className="admin-field wide"><label htmlFor="issue-body">Body paragraphs</label><textarea id="issue-body" rows={6} value={issueForm.body} onChange={(e) => setIssueForm({ ...issueForm, body: e.target.value })} placeholder="One paragraph per line" disabled={busyKey === "issue-save"} /></div>
+              <div className="admin-field wide"><label className="admin-check" htmlFor="issue-published"><input id="issue-published" type="checkbox" checked={issueForm.published} onChange={(e) => setIssueForm({ ...issueForm, published: e.target.checked })} disabled={busyKey === "issue-save"} />Publish issue</label></div>
+            </div>
+            <div className="admin-actions">
+              <button type="submit" className="admin-primary" disabled={busyKey === "issue-save"}>{busyKey === "issue-save" ? "Saving…" : editingIssue ? "Save issue" : issueForm.published ? "Publish issue" : "Save draft"}</button>
+              {editingIssue ? <button type="button" className="admin-secondary" onClick={() => setIssueForm(EMPTY_ISSUE)} disabled={busyKey === "issue-save"}>Cancel</button> : null}
+            </div>
+          </form>
+          <div className="admin-list" aria-label="Newsletter list">
+            {issues.length ? issues.map((issue) => (
+              <div className="admin-row" key={issue.id || issue.slug}>
+                <div className="admin-row-main"><strong>{issue.title}</strong><p>{issue.issue} · {issue.date || "No date"} · {issue.excerpt}</p></div>
+                <div className="admin-row-actions">
+                  <PublishedBadge published={issue.published} />
+                  <button type="button" className="admin-text-button" onClick={() => editIssue(issue)} disabled={busyKey !== ""}>Edit</button>
+                  <button type="button" className="admin-text-button" onClick={() => toggleIssuePublished(issue)} disabled={busyKey !== ""}>{issue.published ? "Draft" : "Publish"}</button>
+                  <button type="button" className="admin-text-button danger" onClick={() => removeIssue(issue)} disabled={busyKey !== ""}>Remove</button>
+                </div>
+              </div>
+            )) : <p className="admin-empty">No newsletter issues yet.</p>}
+          </div>
+        </AdminCard>
+      ) : null}
+
+      {activeSection === "social" && can("media") ? (
+        <AdminCard
+          title={editingSocial ? "Edit Instagram post" : "Instagram"}
+          description="Pin official CAI posts and reels. The public site links to the real post; it does not fabricate a feed."
+          action={editingSocial ? <button type="button" className="admin-secondary" onClick={() => setSocialForm(EMPTY_SOCIAL)} disabled={busyKey === "social-save"}>Cancel edit</button> : undefined}
+        >
+          <form onSubmit={saveSocialPost} className="admin-form" aria-busy={busyKey === "social-save"}>
+            <div className="admin-fields">
+              <div className="admin-field"><label htmlFor="social-url">Instagram post or reel URL</label><input id="social-url" type="url" required value={socialForm.url} onChange={(e) => setSocialForm({ ...socialForm, url: e.target.value })} placeholder="https://www.instagram.com/p/…/" disabled={busyKey === "social-save"} /></div>
+              <div className="admin-field"><label htmlFor="social-date">Post date</label><input id="social-date" type="date" value={socialForm.postedAt} onChange={(e) => setSocialForm({ ...socialForm, postedAt: e.target.value })} disabled={busyKey === "social-save"} /></div>
+              <div className="admin-field"><label htmlFor="social-caption">Caption</label><input id="social-caption" value={socialForm.caption} onChange={(e) => setSocialForm({ ...socialForm, caption: e.target.value })} maxLength={160} disabled={busyKey === "social-save"} /></div>
+              <div className="admin-field"><label htmlFor="social-image">Preview image URL (optional)</label><input id="social-image" type="url" value={socialForm.imageUrl} onChange={(e) => setSocialForm({ ...socialForm, imageUrl: e.target.value })} placeholder="https://…" disabled={busyKey === "social-save"} /></div>
+              <div className="admin-field wide"><label className="admin-check" htmlFor="social-published"><input id="social-published" type="checkbox" checked={socialForm.published} onChange={(e) => setSocialForm({ ...socialForm, published: e.target.checked })} disabled={busyKey === "social-save"} />Publish post</label></div>
+            </div>
+            <div className="admin-actions">
+              <button type="submit" className="admin-primary" disabled={busyKey === "social-save"}>{busyKey === "social-save" ? "Saving…" : editingSocial ? "Save post" : socialForm.published ? "Publish post" : "Save draft"}</button>
+              {editingSocial ? <button type="button" className="admin-secondary" onClick={() => setSocialForm(EMPTY_SOCIAL)} disabled={busyKey === "social-save"}>Cancel</button> : null}
+            </div>
+          </form>
+          <div className="admin-list" aria-label="Instagram list">
+            {social.length ? social.map((post) => (
+              <div className="admin-row" key={post.id || post.url}>
+                <div className="admin-row-main"><strong><a href={post.url} target="_blank" rel="noreferrer">{post.caption || post.url}</a></strong><p>{post.postedAt || "No date"}</p></div>
+                <div className="admin-row-actions">
+                  <PublishedBadge published={post.published} />
+                  <button type="button" className="admin-text-button" onClick={() => editSocialPost(post)} disabled={busyKey !== ""}>Edit</button>
+                  <button type="button" className="admin-text-button" onClick={() => toggleSocialPublished(post)} disabled={busyKey !== ""}>{post.published ? "Draft" : "Publish"}</button>
+                  <button type="button" className="admin-text-button danger" onClick={() => removeSocialPost(post)} disabled={busyKey !== ""}>Remove</button>
+                </div>
+              </div>
+            )) : <p className="admin-empty">No Instagram posts pinned yet.</p>}
+          </div>
+        </AdminCard>
+      ) : null}
+
+      {activeSection === "attendance" && can("documentation") ? (
+        <AdminCard title="Attendance" description="Mark participation for a session and export the record when the session ends.">
+          <form onSubmit={addAtt} className="admin-form" aria-busy={busyKey === "attendance-save"}>
+            <div className="admin-fields">
+              <div className="admin-field"><label htmlFor="attn">Student name or register number</label><input id="attn" required value={attName} onChange={(e) => setAttName(e.target.value)} placeholder="Student name / register no." disabled={busyKey === "attendance-save"} /></div>
+              <div className="admin-field"><label htmlFor="att-event">Event or session</label><input id="att-event" value={attEvent} onChange={(e) => setAttEvent(e.target.value)} placeholder="General attendance" disabled={busyKey === "attendance-save"} /></div>
+            </div>
+            <div className="admin-actions">
+              <button type="submit" className="admin-primary" disabled={busyKey === "attendance-save"}>{busyKey === "attendance-save" ? "Saving…" : "Mark present"}</button>
+              <button type="button" className="admin-secondary" onClick={exportAttendance} disabled={!att.length}>Export attendance CSV</button>
+            </div>
+          </form>
+          <div className="admin-list" aria-label="Attendance list">
+            {att.length ? att.map((entry) => (
+              <div className="admin-row" key={entry.id || `${entry.name}-${entry.eventTitle}`}>
+                <div className="admin-row-main"><strong>{entry.name}</strong><p>{entry.eventTitle}</p></div>
+                <button type="button" aria-pressed={entry.present} aria-label={`${entry.present ? "Mark absent" : "Mark present"} for ${entry.name}, ${entry.eventTitle}`} className="admin-text-button" onClick={() => toggleAttendance(entry)} disabled={busyKey !== ""}>
+                  {entry.present ? "Present · Undo" : "Absent · Mark present"}
+                </button>
+              </div>
+            )) : <p className="admin-empty">Nobody marked yet.</p>}
+          </div>
+        </AdminCard>
+      ) : null}
+
+      {activeSection === "documents" && can("documentation") ? (
+        <AdminCard title="Documents" description={isCloud ? "Private files for Documentation and Root only. Each file can be up to 100 MiB." : "Local preview stores file names only; no file contents are uploaded."}>
+          <label htmlFor="fup" className="admin-drop">
+            <span>{uploadingDocs ? "Uploading…" : "Choose files (max 100 MiB each)"}</span>
+            <input id="fup" type="file" multiple aria-describedby="fup-hint" className="sr-only" onChange={onFiles} disabled={uploadingDocs} />
+          </label>
+          <p id="fup-hint" className="admin-file-meta">PDFs, spreadsheets, documents, or other Centre records.</p>
+          {fileError ? <p role="alert" className="admin-alert">{fileError}</p> : null}
+          <div className="admin-list" aria-label="Documents list">
+            {docs.length ? docs.map((doc) => (
+              <div className="admin-row" key={doc.id || doc.name}>
+                <div className="admin-row-main"><strong>{doc.name}</strong><p>{formatBytes(doc.size)} · {doc.type}</p></div>
+                <div className="admin-row-actions">
+                  {doc.storagePath ? <button type="button" className="admin-text-button" onClick={() => openDocument(doc)} aria-label={`Open ${doc.name}`} disabled={busyKey !== ""}>{busyKey === `doc-open-${doc.id || doc.name}` ? "Opening…" : "Open"}</button> : null}
+                  <button type="button" className="admin-text-button danger" onClick={() => removeDoc(doc)} aria-label={`Remove ${doc.name}`} disabled={busyKey !== ""}>Remove</button>
+                </div>
+              </div>
+            )) : <p className="admin-empty">No document records yet.</p>}
+          </div>
+        </AdminCard>
+      ) : null}
+
+      {activeSection === "tables" && can("documentation") ? (
+        <AdminCard title="Data tables" description="Build a simple table, save it, and export it for Centre records.">
+          <form className="admin-form" onSubmit={(e) => { e.preventDefault(); saveTable(); }} aria-busy={savingTable}>
+            <div className="admin-field" style={{ maxWidth: 520 }}>
+              <label htmlFor="table-title">Table title</label>
+              <input id="table-title" value={tableTitle} onChange={(e) => setTableTitle(e.target.value)} placeholder="CAI data table" disabled={savingTable} />
+            </div>
+            <div className="admin-table-wrap" tabIndex={0} aria-label="Editable data table">
+              <table>
+                <tbody>
+                  {table.map((row, r) => (
+                    <tr key={r}>{row.map((cell, c) => {
+                      const CellTag = r === 0 ? "th" : "td";
+                      return (
+                        <CellTag key={c} {...(r === 0 ? { scope: "col" as const } : {})}>
+                          <label className="sr-only" htmlFor={`c-${r}-${c}`}>{r === 0 ? `Column ${c + 1} header` : `Row ${r + 1}, column ${c + 1}${row[0] ? ` (${row[0]})` : ""}`}</label>
+                          <input id={`c-${r}-${c}`} value={cell} onChange={(e) => { const next = table.map((x) => [...x]); next[r][c] = e.target.value; setTable(next); }} placeholder={r === 0 ? "Header" : "…"} disabled={savingTable} />
+                        </CellTag>
+                      );
+                    })}</tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="admin-actions">
+              <button type="submit" className="admin-primary" disabled={savingTable}>{savingTable ? "Saving…" : "Save table"}</button>
+              <button type="button" className="admin-secondary" onClick={exportXlsx} disabled={savingTable}>Export Excel (.xlsx)</button>
+              <button type="button" className="admin-secondary" onClick={exportPdf} disabled={savingTable}>Export PDF</button>
+              <button type="button" className="admin-secondary" onClick={exportCsv} disabled={savingTable}>Export CSV</button>
+              <button type="button" className="admin-secondary" onClick={() => setTable([...table, Array(table[0].length).fill("")])} disabled={savingTable}>Add row</button>
+              <button type="button" className="admin-secondary" onClick={addTableColumn} disabled={savingTable}>Add column</button>
+            </div>
+          </form>
+        </AdminCard>
+      ) : null}
+
+      {activeSection === "subscribers" && role === "root" ? (
+        <AdminCard title="Newsletter subscribers" description="People who joined the CAI dispatch list. This list is visible only to Root.">
+          <div className="admin-list">
+            {subs.length ? subs.map((subscriber, index) => (
+              <div className="admin-row" key={`${subscriber.email}-${index}`}>
+                <div className="admin-row-main"><strong>{subscriber.email}</strong><p>{subscriber.at ? new Date(subscriber.at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "Date not recorded"}</p></div>
+                <span className="admin-badge">Subscriber</span>
+              </div>
+            )) : <p className="admin-empty">No subscribers yet{isCloud ? "." : " in this preview."}</p>}
+          </div>
+        </AdminCard>
+      ) : null}
+    </AdminPanelShell>
   );
 }

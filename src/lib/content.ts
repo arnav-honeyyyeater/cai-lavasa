@@ -53,7 +53,7 @@ export const NEWSLETTERS_SEED = [
     body: [
       "On 10 October 2025, CHRIST (Deemed to be University), Pune Lavasa inaugurated the Centre for Artificial Intelligence and declared the academic theme 'AI Integration in Education'.",
       "The Centre's first steps: an AI student chapter in every department so every student gains hands-on experience with AI tools relevant to their studies; interactive sessions on AI ethics so students learn not just how to use AI but when and why; and faculty development programmes and AI bootcamps.",
-      "This newsletter will carry the Centre's events, workshops and student work. Follow @cai.christlavasa on Instagram for the fastest updates. (Editor: replace/edit this seed issue in Admin → Root before public launch.)",
+      "This newsletter carries the Centre's events, workshops and student work. Follow @cai.christlavasa on Instagram for the fastest updates.",
     ],
   },
   {

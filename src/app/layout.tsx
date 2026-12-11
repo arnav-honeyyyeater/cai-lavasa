@@ -10,6 +10,22 @@ export const metadata: Metadata = {
   title: "CAI Lavasa — Centre for Artificial Intelligence, CHRIST University Pune",
   description:
     "The Centre for Artificial Intelligence at CHRIST (Deemed to be University), Pune Lavasa. Events, showcase gallery, newsletter, daily AI news and @cai.christlavasa on Instagram.",
+  metadataBase: new URL("https://cai-lavasa.vercel.app"),
+  openGraph: {
+    title: "CAI Lavasa — Centre for Artificial Intelligence",
+    description: "Transforming university education through the responsible use of AI. Excellence and Service.",
+    url: "/",
+    siteName: "CAI Lavasa",
+    locale: "en_IN",
+    type: "website",
+    images: [{ url: "/photos/cinematic/135.jpg", width: 1600, height: 1067, alt: "VidyalAI awareness session — full hall" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "CAI Lavasa — Centre for Artificial Intelligence",
+    description: "Transforming university education through the responsible use of AI. Excellence and Service.",
+    images: ["/photos/cinematic/135.jpg"],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
