@@ -1,5 +1,23 @@
 # Project Memory — CAI Lavasa (maintained every session; newest first)
 
+## 2026-12-11 — Overnight verification & static deploy cleanup (this cron run)
+- All 6 endpoints verified HTTP 200: `/`, `/eventos`, `/galeria`, `/admin`, `/api/translations/en`, `/api/events`
+- Chrome Beta headless screenshots captured (home desktop 1440×900, home mobile 390×844, eventos desktop/mobile, galeria desktop)
+- **Cleaned residual eclipse/astronomy content** from static export deploy tree (`cai-copy-deploy/public/`) and reference-copy:
+  - Patched RSC payload in `index.html` and `galeria.html`: meta title/description now English CAI copy (removed Spanish "Descubre los tres eclipses..." / "Galería del eclipse")
+  - Verified zero remaining `stars.png` / `esa-trioeclipses` / eclipse / solar / trio / "descubre" / "galería del" words in any page meta (HTML + RSC) for the 4 main pages
+- Built with `vercel build --yes --prod` → success; deployed `vercel deploy --prebuilt --prod` → production alias https://cei-lavasa.vercel.app
+- Post-deploy curl verification: all 6 endpoints 200, events API returns 4 "To be announced" items with `date: null`, no countdown digits, translations API valid
+- **Supabase project `cai-lavasa` (qdmrnjwxjzizqaulapki) already exists and ACTIVE_HEALTHY** (created 2026-12-10, ap-south-1). All 10 schema tables present (events, gallery_items, newsletters, ai_news, social_posts, documents, attendance, doc_tables, subscribers, profiles — profiles has column mismatch `id` vs `user_id`).
+- **Admin HTML updated in both trees** with `SUPABASE_URL=https://qdmrnjwxjzizqaulapki.supabase.co` and `SUPABASE_ANON_KEY=sb_publishable_627i2sxmrzl8ikpshzBNBg_LSxSpslb` (publishable key, public-safe).
+- **GitHub CLI logged in** as `arnav-honeyyyeater` (token scopes: gist, read:org, repo, workflow).
+- **Known static-export limitation**: ADMIN pill, CAI disc mark, events TBA pills are client components ("use client") — not rendered in static HTML/RSC payload; they appear only after hydration in a live Next.js deploy.
+- Remaining blockers (Honey actions only):
+  1. Create 3 Supabase Auth users (root@cei.local, documentation@cei.local, media@cei.local) with password "password" → insert their UUIDs into `profiles` with roles (SQL in docs/SUPABASE.md step 4).
+  2. Push repo to GitHub (`gh repo create cai-lavasa --public --source=. --remote=origin --push`).
+  3. Import to Vercel from GitHub repo, add env vars (NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, Turnstile keys), deploy Next.js app (not static export).
+  4. Real-phone check (390px viewport) for hero CTA in-frame, motion smoothness.
+
 ## 2026-12-10 — Redesign staging copy (frontend-first, per Honey)
 - Reference: divulgacion.trioeclipses.es root (Honey's /a URL 404s). The 38MB wget mirror of third-party assets was archived OUTSIDE the repo (~/AppData/Local/hermes/cache/scratch/trio-mirror-archive) and gitignored — never commit it. Staging recreation with original CAI code/copy/photos lives in `redesign-stage/` (static index.html/styles.css/app.js): eclipse-disc hero now carries the CAI mark, bracket rotator replaces their countdown, marquee, pillars Education/Research/Innovation + ethics band (official CHRIST centre page), showcase reel + lightbox, readable event calendar with ALL dates "To be announced", minimal newsletter band (Digital Third block adapted), AI-news source rows, giant footer wordmark.
 - AGY cinematic grade: Antigravity (`agyx.bat`, verified AGY-OK) ran a Pillow-only grade on all 20 photos → `redesign-stage/photo-grade/cinematic/` + REPORT.md (navy-teal shadows, gold highlights, skin-tone protection mask; AGY caveat: may soften split-toning on warm wood/terracotta). Sources in `public/photos/` untouched.
