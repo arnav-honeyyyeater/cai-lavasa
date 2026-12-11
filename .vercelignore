@@ -1,0 +1,9 @@
+redesign-stage/
+qa/
+ref-screens/
+node_modules/
+.next/
+.supabase-secrets.local.txt
+supabase/.temp/
+.env.local
+.git/

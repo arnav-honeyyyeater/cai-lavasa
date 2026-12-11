@@ -52,3 +52,5 @@ img { user-select: none; }
   .animate-marquee, .animate-scrollcue, .eclipse-spin-anim, .eclipse-breathe-anim, .rotate-ring-anim, .sat-spin, .pulse-corona-anim { animation: none; }
   html { scroll-behavior: auto; }
 }
+
+.hero-disc:hover .rotate-ring-anim { animation-play-state: paused; }

@@ -350,21 +350,23 @@ export default function Experience() {
       <a href="#centre" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[120] focus:rounded-full focus:bg-[#b69143] focus:px-5 focus:py-2.5 focus:font-bold focus:text-[#00001c]">Skip to content</a>
 
       {/* HEADER */}
-      <header className="fixed inset-x-0 top-0 z-50" style={{ backgroundImage: "linear-gradient(to bottom, rgba(0,0,28,.92), rgba(0,0,28,0))" }}>
+      <header className="fixed inset-x-0 top-0 z-50" style={{ backgroundImage: "linear-gradient(to bottom, rgba(0,0,28,.94), rgba(0,0,28,.55) 70%, rgba(0,0,28,0))" }}>
         <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
           <a href="#top" className="flex items-center gap-3" aria-label="Centre for Artificial Intelligence, Lavasa — home">
-            <CaiMark className="h-auto w-16 shrink-0" />
+            <CaiMark className="h-auto w-14 shrink-0" />
             <span className="font-raj hidden font-bold leading-snug tracking-[0.14em] min-[480px]:block">
               CENTRE <em className="font-medium normal-case italic">for</em>
               <br />ARTIFICIAL INTELLIGENCE
             </span>
           </a>
-          <p className="font-raj hidden font-bold tracking-[0.3em] text-[#d9b45b] lg:block" aria-live="polite">
-            [ <span className={`inline-block transition duration-300 ${bracketFlip ? "translate-y-1 opacity-0" : "translate-y-0 opacity-100"}`}>{BRACKET_WORDS[bracketIdx]}</span> ]
-          </p>
+          <nav aria-label="Primary" className="font-raj hidden items-center gap-7 text-[13px] font-bold tracking-[0.16em] lg:flex">
+            {menuLinks.map(([label, href]) => (
+              <a key={href} href={href} className="py-2 text-[#c9d4ec] transition-colors hover:text-[#d9b45b]">{label}</a>
+            ))}
+          </nav>
           <div className="flex items-center gap-2">
             <a href="/admin" className="font-raj hidden min-h-11 items-center rounded-full border border-white/25 px-4 text-xs font-bold tracking-[0.18em] transition-colors hover:border-[#d9b45b] hover:text-[#d9b45b] sm:inline-flex">ADMIN</a>
-            <button type="button" onClick={() => setMenuOpen(true)} aria-haspopup="dialog" className="font-raj flex min-h-11 items-center gap-2.5 px-2 text-[13px] font-bold tracking-[0.25em] transition-colors hover:text-[#d9b45b]">
+            <button type="button" onClick={() => setMenuOpen(true)} aria-haspopup="dialog" className="font-raj flex min-h-11 items-center gap-2.5 px-2 text-[13px] font-bold tracking-[0.25em] transition-colors hover:text-[#d9b45b] lg:hidden">
               MENU
               <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none" /></svg>
             </button>
@@ -389,40 +391,49 @@ export default function Experience() {
 
       <main>
         {/* HERO */}
-        <section id="top" className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden px-4 pb-10 pt-20 text-center sm:px-6" aria-label="Centre for Artificial Intelligence introduction">
-          <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 h-full w-full" style={{ WebkitMaskImage: "radial-gradient(ellipse at center, transparent 26%, black 78%)", maskImage: "radial-gradient(ellipse at center, transparent 26%, black 78%)" }} />
-          <div aria-hidden="true" className="pulse-corona-anim pointer-events-none absolute inset-x-0 -bottom-[30%] h-[70%]" style={{ background: "radial-gradient(ellipse at 50% 100%, rgba(11,47,95,.85), transparent 65%)" }} />
-          <p className="font-raj relative text-xs font-bold tracking-[0.32em] text-[#d9b45b]" data-reveal>CHRIST (DEEMED TO BE UNIVERSITY) · PUNE LAVASA</p>
-          <h1 className="font-display relative mt-3 font-bold uppercase leading-[0.95] text-[clamp(36px,7.5vw,84px)]">
-            <span className="block overflow-hidden"><span className="hero-line block">Centre <em className="text-[0.62em] font-medium lowercase italic text-[#d9b45b]">for</em></span></span>
-            <span className="block overflow-hidden"><span className="hero-line block">Artificial Intelligence</span></span>
-          </h1>
-          <p className="relative mt-4 w-[min(56ch,100%)] text-[#c9d4ec] md:text-lg" data-reveal>
-            Transforming University Education through the responsible use of AI — Excellence and Service.
-          </p>
-          <div className="hero-disc relative mt-4 grid aspect-square w-[min(260px,56vw)] place-items-center" aria-hidden="true">
-            <span className="rotate-ring-anim pointer-events-none absolute inset-[-6%] hidden sm:block">
-              <svg viewBox="0 0 300 300" className="h-full w-full">
-                <defs><path id="disc-text-circle" d="M150,150 m-108,0 a108,108 0 1,1 216,0 a108,108 0 1,1 -216,0" fill="none" /></defs>
-                <text className="fill-[#c9d4ec]" style={{ fontFamily: "var(--font-raj)", fontWeight: 700, fontSize: 14, letterSpacing: 3 }}>
-                  <textPath href="#disc-text-circle" textLength={676} lengthAdjust="spacingAndGlyphs">CENTRE FOR ARTIFICIAL INTELLIGENCE · CHRIST UNIVERSITY · LAVASA ·</textPath>
-                </text>
-              </svg>
-            </span>
-            <span className="eclipse-spin-anim absolute inset-[-2%] rounded-full border border-dashed border-[#b69143]/60" />
-            <span className="absolute inset-[6%] rounded-full border border-white/20" />
-            <span className="sat-spin absolute inset-[-2%]"><span className="absolute left-1/2 top-[6%] h-3 w-3 -translate-x-1/2 rounded-full bg-[#d9b45b]" /></span>
-            <div className="eclipse-breathe-anim grid aspect-square w-[72%] place-items-center rounded-full shadow-[0_30px_90px_rgba(0,0,0,0.65)]" style={{ background: "radial-gradient(circle at 38% 34%, #16295e, #00001c 72%)" }}>
-              <DiscMark className="w-[82%]" />
+        <section id="top" className="relative overflow-hidden" aria-label="Centre for Artificial Intelligence introduction">
+          <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 h-full w-full" style={{ WebkitMaskImage: "radial-gradient(ellipse at center, transparent 30%, black 82%)", maskImage: "radial-gradient(ellipse at center, transparent 30%, black 82%)" }} />
+          <div className="relative mx-auto grid w-full max-w-7xl items-center gap-12 px-4 pb-16 pt-32 sm:px-6 lg:min-h-svh lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:pb-24 lg:pt-36">
+            <div>
+              <p className="font-raj text-xs font-bold tracking-[0.32em] text-[#d9b45b]" data-reveal>CHRIST (DEEMED TO BE UNIVERSITY) · PUNE LAVASA</p>
+              <h1 className="font-display mt-4 font-bold uppercase leading-[0.95] text-[clamp(44px,7vw,92px)]">
+                <span className="block overflow-hidden"><span className="hero-line block">Centre <em className="text-[0.62em] font-medium lowercase italic text-[#d9b45b]">for</em></span></span>
+                <span className="block overflow-hidden"><span className="hero-line block">Artificial Intelligence</span></span>
+              </h1>
+              <p className="mt-5 max-w-[52ch] text-lg leading-relaxed text-[#c9d4ec]" data-reveal>
+                Transforming University Education through the responsible use of AI — Excellence and Service.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3" data-reveal>
+                <a href="#centre" className="font-raj inline-flex min-h-12 items-center rounded-full bg-[#b69143] px-7 text-sm font-bold uppercase tracking-[0.14em] text-[#00001c] transition-colors hover:bg-[#d9b45b]">Explore the Centre</a>
+                <a href="#events" className="font-raj inline-flex min-h-12 items-center rounded-full border border-white/40 px-7 text-sm font-bold uppercase tracking-[0.14em] transition-colors hover:border-[#d9b45b] hover:text-[#d9b45b]">Upcoming events</a>
+              </div>
+              <p className="font-raj mt-8 text-sm font-bold tracking-[0.3em] text-[#d9b45b]" aria-live="polite" data-reveal>
+                [ <span className={`inline-block transition duration-300 ${bracketFlip ? "translate-y-1 opacity-0" : "translate-y-0 opacity-100"}`}>{BRACKET_WORDS[bracketIdx]}</span> ]
+              </p>
+              <p className="font-raj mt-10 hidden text-[11px] tracking-[0.35em] text-[#c9d4ec] lg:block" aria-hidden="true">SCROLL <span className="animate-scrollcue inline-block">↓</span></p>
             </div>
-            <span className="font-raj absolute left-[-52%] top-1/2 z-10 hidden -translate-y-1/2 whitespace-nowrap rounded-full bg-[#00001c] px-3 py-1.5 text-xs font-bold tracking-[0.3em] text-[#c9d4ec] md:block">[ Education ]</span>
-            <span className="font-raj absolute right-[-52%] top-1/2 z-10 hidden -translate-y-1/2 whitespace-nowrap rounded-full bg-[#00001c] px-3 py-1.5 text-xs font-bold tracking-[0.3em] text-[#c9d4ec] md:block">[ Innovation ]</span>
+            <div className="hero-disc relative mx-auto grid aspect-square w-[min(460px,84vw)] place-items-center" aria-hidden="true">
+              <span className="pointer-events-none absolute inset-[-16%] rounded-full" style={{ background: "radial-gradient(circle, rgba(182,145,67,.16), rgba(11,47,95,.28) 55%, transparent 72%)" }} />
+              <span className="rotate-ring-anim pointer-events-none absolute inset-[-9%] hidden sm:block">
+                <svg viewBox="0 0 300 300" className="h-full w-full">
+                  <defs><path id="disc-text-circle" d="M150,150 m-108,0 a108,108 0 1,1 216,0 a108,108 0 1,1 -216,0" fill="none" /></defs>
+                  <text className="fill-[#e8e4d8]" style={{ fontFamily: "var(--font-raj)", fontWeight: 700, fontSize: 13.5, letterSpacing: 2.5 }}>
+                    <textPath href="#disc-text-circle" textLength={678} lengthAdjust="spacingAndGlyphs">CENTRE FOR ARTIFICIAL INTELLIGENCE • CHRIST UNIVERSITY • LAVASA •</textPath>
+                  </text>
+                </svg>
+              </span>
+              <span className="eclipse-spin-anim pointer-events-none absolute inset-[-3%]">
+                <svg viewBox="0 0 300 300" className="h-full w-full">
+                  <circle cx="150" cy="150" r="143" fill="none" stroke="#b69143" strokeOpacity="0.55" strokeWidth="2" strokeDasharray="3 10" />
+                  <circle cx="150" cy="150" r="129" fill="none" stroke="#ffffff" strokeOpacity="0.16" strokeWidth="1" />
+                </svg>
+              </span>
+              <span className="sat-spin pointer-events-none absolute inset-[-3%]"><span className="absolute left-1/2 top-[4%] h-3 w-3 -translate-x-1/2 rounded-full bg-[#d9b45b]" /></span>
+              <div className="eclipse-breathe-anim grid aspect-square w-[76%] place-items-center rounded-full" style={{ background: "radial-gradient(circle at 38% 32%, #1c3568, #00001c 74%)", boxShadow: "0 30px 90px rgba(0,0,0,0.6), inset 0 0 60px rgba(11,47,95,.35)" }}>
+                <DiscMark className="w-[84%]" />
+              </div>
+            </div>
           </div>
-          <div className="relative mt-5 flex flex-wrap justify-center gap-3" data-reveal>
-            <a href="#showcase" className="font-raj inline-flex min-h-12 items-center rounded-full bg-[#b69143] px-7 text-sm font-bold uppercase tracking-[0.14em] text-[#00001c] transition-colors hover:bg-[#d9b45b]">See the showcase</a>
-            <a href={INSTA_URL} target="_blank" rel="noreferrer" className="font-raj inline-flex min-h-12 items-center rounded-full border border-white/40 px-7 text-sm font-bold uppercase tracking-[0.14em] transition-colors hover:border-[#d9b45b] hover:text-[#d9b45b]">@cai.christlavasa</a>
-          </div>
-          <p className="font-raj relative mt-4 text-[11px] tracking-[0.35em] text-[#c9d4ec]" aria-hidden="true">SCROLL <span className="animate-scrollcue inline-block">↓</span></p>
         </section>
 
         {/* MARQUEE */}
@@ -430,7 +441,7 @@ export default function Experience() {
           <div className="animate-marquee font-raj flex w-max whitespace-nowrap text-[13px] font-bold uppercase tracking-[0.28em] text-[#c9d4ec]">
             {[0, 1].map((k) => (
               <span key={k} className="pr-2">
-                {["Showcase", "Event calendar", "Newsletter", "AI news", "Social"].map((t) => (
+                {["Excellence and Service", "Responsible AI", "Research", "Innovation", "Education"].map((t) => (
                   <span key={t} className="mx-5">{t} <b className="text-[#b69143]">✳</b></span>
                 ))}
               </span>
@@ -701,7 +712,7 @@ export default function Experience() {
             Block 4, First Floor, Innovation Centre · Pune Lavasa Campus · © 2026 CAI Lavasa
           </p>
           <p className="mx-auto mt-2 max-w-[70ch] text-xs text-[#5d6a85]">
-            Photos: Centre for AI event archive. Design choreography adapted from divulgacion.trioeclipses.es with original CAI code, copy and assets.
+            Photos: Centre for AI event archive · VidyalAI outreach, Nov 2026.
           </p>
         </div>
       </footer>
