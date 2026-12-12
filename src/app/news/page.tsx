@@ -35,8 +35,8 @@ export default async function NewsArchivePage() {
               News and dispatches
             </h1>
             <p className="mt-3 max-w-[58ch] text-base leading-relaxed text-ink-dark-muted">
-              Verified announcements from Block 4 Innovation Centre and synced updates from{" "}
-              {SITE_INFO.instagramHandle}.
+              Grab, toss, and explore verified announcements from Block 4 Innovation Centre and
+              synced updates from {SITE_INFO.instagramHandle}.
             </p>
           </div>
           <Button href={SITE_INFO.instagramUrl} external variant="secondary" tone="day">

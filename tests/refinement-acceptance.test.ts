@@ -113,6 +113,13 @@ describe("Refinement plan static R5 & hydration guardrails", () => {
     const regForm = readRepoFile("src/components/register/RegistrationForm.tsx");
     expect(regForm).toContain("aria-invalid");
     expect(regForm).toContain("fieldErrors");
+
+    const homeNews = readRepoFile("src/components/home/FallingNewsSection.tsx");
+    expect(homeNews).not.toContain("matter-js");
+    expect(homeNews).toContain('href="/news"');
+
+    const newsArchive = readRepoFile("src/components/news/NewsArchiveGrid.tsx");
+    expect(newsArchive).toContain("InteractiveNewsStage");
   });
 });
 
