@@ -1,0 +1,56 @@
+import Link from "next/link";
+import { ArrowLeft } from "@phosphor-icons/react/dist/ssr";
+import { getPublicTeamData } from "@/lib/public-data";
+import { SiteHeader } from "@/components/layout/SiteHeader";
+import { SiteFooter } from "@/components/layout/SiteFooter";
+import { CadillacTeamGrid } from "@/components/team/CadillacTeamGrid";
+
+export const dynamic = "force-dynamic";
+
+export const metadata = {
+  title: "People & Committees",
+  description:
+    "Faculty mentors, student members, and seven committees powering the Centre for Artificial Intelligence at CHRIST Pune Lavasa.",
+};
+
+export default async function TeamPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ committee?: string }>;
+}) {
+  const { committee } = await searchParams;
+  const { members, committees } = await getPublicTeamData();
+
+  return (
+    <div className="flex min-h-[100dvh] flex-col bg-day-50 text-ink-dark">
+      <SiteHeader defaultTheme="day" />
+      <main data-theme="day" className="mx-auto w-full max-w-[1320px] flex-1 px-4 pt-28 pb-24 sm:px-8">
+        <div>
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 font-mono text-xs text-ink-dark-muted hover:text-ink-dark"
+          >
+            <ArrowLeft size={14} weight="bold" />
+            Back to home
+          </Link>
+          <h1 className="mt-4 text-4xl font-bold leading-[1.04] tracking-tight text-ink-dark sm:text-6xl">
+            People and committee directory
+          </h1>
+          <p className="mt-3 max-w-[60ch] text-base leading-relaxed text-ink-dark-muted">
+            Faculty mentors and student members across {committees.length} active committees at
+            CHRIST (Deemed to be University), Pune Lavasa.
+          </p>
+        </div>
+
+        <div className="mt-10">
+          <CadillacTeamGrid
+            members={members}
+            showFilters
+            initialFilter={committee || "All"}
+          />
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}

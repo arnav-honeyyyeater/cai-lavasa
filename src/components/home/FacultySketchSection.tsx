@@ -1,0 +1,295 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { ArrowUpRight } from "@phosphor-icons/react";
+import { KineticText } from "@/components/motion/KineticText";
+import { ScrollReveal } from "@/components/motion/ScrollReveal";
+import { Section } from "@/components/ui/Section";
+import { Button } from "@/components/ui/Button";
+import { MemberPortrait } from "@/components/ui/MemberPortrait";
+import { EASE_OUT } from "@/lib/intro-phase";
+
+export interface FacultyMember {
+  id: string;
+  fullName: string;
+  roleTitle: string;
+  department: string;
+  bio: string;
+  sketchUrl: string | null;
+  colorUrl: string | null;
+  linkedinUrl: string | null;
+}
+
+interface FacultySketchSectionProps {
+  faculty: FacultyMember[];
+}
+
+function buildOrganicBlobPath(
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  phase: number
+): string {
+  if (rx <= 1 || ry <= 1) return "M 0 0 Z";
+  const pts = 18;
+  const coords: [number, number][] = [];
+  for (let i = 0; i < pts; i++) {
+    const a = (i / pts) * Math.PI * 2;
+    const wobble =
+      1 +
+      0.085 * Math.sin(a * 2 + phase * 1.3) +
+      0.045 * Math.cos(a * 3 - phase * 0.9);
+    coords.push([cx + Math.cos(a) * rx * wobble, cy + Math.sin(a) * ry * wobble]);
+  }
+  let d = `M ${((coords[0][0] + coords[pts - 1][0]) / 2).toFixed(1)} ${(
+    (coords[0][1] + coords[pts - 1][1]) /
+    2
+  ).toFixed(1)}`;
+  for (let i = 0; i < pts; i++) {
+    const p = coords[i];
+    const next = coords[(i + 1) % pts];
+    const mx = ((p[0] + next[0]) / 2).toFixed(1);
+    const my = ((p[1] + next[1]) / 2).toFixed(1);
+    d += ` Q ${p[0].toFixed(1)} ${p[1].toFixed(1)} ${mx} ${my}`;
+  }
+  return `${d} Z`;
+}
+
+/**
+ * 1:1 Saur Saga Image 2 Sketch-to-Life Spotlight on Daylight surface:
+ * - Official CHRIST University faculty portraits + pixel-aligned graphite sketches
+ * - Organic SVG <clipPath> cursor reveal with brushed CHRIST gold halo + mentor AnimatePresence
+ */
+export function FacultySketchSection({ faculty }: FacultySketchSectionProps) {
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const [lockedColor, setLockedColor] = useState(false);
+  const reduced = useReducedMotion();
+
+  const stackRef = useRef<HTMLDivElement | null>(null);
+  const clipPathRef = useRef<SVGPathElement | null>(null);
+  const ringPathRef = useRef<SVGPathElement | null>(null);
+
+  const ptrRef = useRef({
+    active: false,
+    tx: 210,
+    ty: 170,
+    cx: 210,
+    cy: 170,
+    r: 0,
+    tr: 0,
+  });
+
+  const active = faculty[selectedIdx] ?? faculty[0];
+  const hasRealPair = Boolean(active?.sketchUrl && active?.colorUrl);
+
+  useEffect(() => {
+    const stack = stackRef.current;
+    if (!stack || !hasRealPair) return;
+
+    if (reduced) {
+      if (clipPathRef.current) {
+        clipPathRef.current.setAttribute("d", "M 0 0 H 1000 V 1200 H 0 Z");
+      }
+      return;
+    }
+
+    let rafId = 0;
+    const t0 = performance.now();
+
+    const tick = (now: number) => {
+      if (!document.hidden) {
+        const p = ptrRef.current;
+        const rect = stack.getBoundingClientRect();
+        const targetRadius = lockedColor
+          ? Math.max(rect.width, rect.height) * 1.45
+          : p.active
+            ? 128
+            : 0;
+        p.tr = targetRadius;
+
+        p.cx += (p.tx - p.cx) * 0.16;
+        p.cy += (p.ty - p.cy) * 0.16;
+        p.r += (p.tr - p.r) * 0.14;
+
+        const phase = (now - t0) * 0.0022;
+        const d = buildOrganicBlobPath(p.cx, p.cy, p.r * 1.15, p.r * 0.85, phase);
+
+        if (clipPathRef.current) {
+          clipPathRef.current.setAttribute("d", d);
+        }
+        if (ringPathRef.current) {
+          if (!lockedColor && p.r > 6) {
+            ringPathRef.current.setAttribute("d", d);
+            ringPathRef.current.style.opacity = Math.min(1, p.r / 70).toFixed(2);
+          } else {
+            ringPathRef.current.style.opacity = "0";
+          }
+        }
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [lockedColor, hasRealPair, reduced, selectedIdx]);
+
+  if (!active) return null;
+
+  const handleMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    ptrRef.current.active = true;
+    ptrRef.current.tx = e.clientX - rect.left;
+    ptrRef.current.ty = e.clientY - rect.top;
+  };
+
+  return (
+    <Section id="faculty" theme="day" surface="raised" className="border-t border-ink-dark/10">
+      <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
+        <div className="lg:col-span-5">
+          <ScrollReveal variant="clip-up">
+            {hasRealPair ? (
+              <div
+                ref={stackRef}
+                onPointerMove={handleMove}
+                onPointerEnter={(e) => {
+                  handleMove(e);
+                  ptrRef.current.active = true;
+                }}
+                onPointerLeave={() => {
+                  ptrRef.current.active = false;
+                }}
+                onClick={() => setLockedColor((v) => !v)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setLockedColor((v) => !v);
+                  }
+                }}
+                aria-label={`Reveal colour portrait of ${active.fullName}`}
+                className="relative mx-auto aspect-[3/4] w-full max-w-[420px] cursor-crosshair overflow-hidden rounded-[2px] border border-ink-dark/12 bg-day-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cobalt-500"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={active.sketchUrl!}
+                  alt={`${active.fullName} graphite sketch portrait`}
+                  className="h-full w-full object-cover object-top"
+                />
+
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={active.colorUrl!}
+                  alt=""
+                  aria-hidden="true"
+                  style={{ clipPath: "url(#cai-faculty-aperture)" }}
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top"
+                />
+
+                <svg
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+                >
+                  <defs>
+                    <clipPath id="cai-faculty-aperture" clipPathUnits="userSpaceOnUse">
+                      <path ref={clipPathRef} d="M 0 0 Z" />
+                    </clipPath>
+                    <filter id="cai-spot-blur" x="-30%" y="-30%" width="160%" height="160%">
+                      <feGaussianBlur stdDeviation="5" />
+                    </filter>
+                  </defs>
+                  <path
+                    ref={ringPathRef}
+                    d="M 0 0 Z"
+                    fill="rgba(201, 161, 72, 0.1)"
+                    stroke="var(--color-gold-500)"
+                    strokeOpacity="0.65"
+                    strokeWidth="6"
+                    filter="url(#cai-spot-blur)"
+                    style={{ opacity: 0, transition: "opacity 220ms ease" }}
+                  />
+                </svg>
+
+                <span className="pointer-events-none absolute bottom-3 left-3 rounded-[2px] border border-ink-dark/14 bg-day-white/92 px-3 py-1 font-mono text-xs text-ink-dark backdrop-blur-sm">
+                  {lockedColor ? "Colour locked · Click to sketch" : "Move cursor to reveal"}
+                </span>
+              </div>
+            ) : (
+              <div className="relative mx-auto aspect-[3/4] w-full max-w-[420px] overflow-hidden rounded-[2px] border border-ink-dark/12">
+                <MemberPortrait
+                  fullName={active.fullName}
+                  roleTitle={active.roleTitle}
+                  src={active.colorUrl}
+                />
+              </div>
+            )}
+          </ScrollReveal>
+        </div>
+
+        <div className="lg:col-span-7">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={active.id}
+              initial={reduced ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduced ? undefined : { opacity: 0, y: -10 }}
+              transition={{ duration: 0.34, ease: EASE_OUT }}
+            >
+              <p className="font-mono text-xs font-medium text-gold-700">{active.roleTitle}</p>
+
+              <KineticText
+                as="h2"
+                tone="day"
+                text={active.fullName}
+                className="mt-2 text-4xl font-bold leading-[1.05] tracking-tight text-ink-dark sm:text-5xl"
+              />
+
+              <p className="mt-5 max-w-[54ch] text-base leading-relaxed text-ink-dark-muted">
+                {active.bio}
+              </p>
+            </motion.div>
+          </AnimatePresence>
+
+          {faculty.length > 1 && (
+            <div className="mt-7 flex flex-wrap gap-2">
+              {faculty.map((member, idx) => (
+                <button
+                  key={member.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedIdx(idx);
+                    setLockedColor(false);
+                  }}
+                  className={`btn-sweep cursor-pointer rounded-[2px] border px-4 py-2 font-mono text-xs transition-colors ${
+                    idx === selectedIdx
+                      ? "border-night-950 bg-night-950 text-ink-light"
+                      : "border-ink-dark/20 bg-day-white text-ink-dark hover:border-night-950"
+                  }`}
+                >
+                  <span className="relative z-10">
+                    {String(idx + 1).padStart(2, "0")} · {member.fullName}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-9 flex flex-wrap items-center gap-3">
+            <Button href="/team" variant="primary" tone="day">
+              Explore full directory
+            </Button>
+            {active.linkedinUrl && (
+              <Button href={active.linkedinUrl} external variant="secondary" tone="day">
+                CHRIST faculty profile
+                <ArrowUpRight size={14} weight="bold" />
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+    </Section>
+  );
+}

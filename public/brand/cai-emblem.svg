@@ -1,0 +1,30 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" role="img" aria-label="Centre for Artificial Intelligence emblem (Celestial Dark Edition)">
+  <defs>
+    <linearGradient id="caiBlueDark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="55%" stop-color="#1D4ED8"/>
+      <stop offset="100%" stop-color="#0D2B64"/>
+    </linearGradient>
+    <linearGradient id="caiGoldDark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F6DC9B"/>
+      <stop offset="50%" stop-color="#CFA452"/>
+      <stop offset="100%" stop-color="#9A7228"/>
+    </linearGradient>
+  </defs>
+  <!-- Tilted semicircle C matching official geometric mark -->
+  <path
+    d="M 107 24 A 66 66 0 0 0 54 148 Z"
+    fill="url(#caiBlueDark)"
+    stroke="#60A5FA"
+    stroke-opacity="0.45"
+    stroke-width="1.2"
+  />
+  <!-- Beveled triangle A matching official diagonal spacing and vertical right step -->
+  <path
+    d="M 119 25 L 154 96 L 154 152 L 66 152 Z"
+    fill="url(#caiGoldDark)"
+  />
+  <!-- Square-dotted i aligned to top apex and baseline -->
+  <rect x="166" y="25" width="22" height="22" fill="url(#caiGoldDark)"/>
+  <rect x="166" y="59" width="22" height="93" fill="url(#caiGoldDark)"/>
+</svg>

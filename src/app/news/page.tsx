@@ -1,0 +1,56 @@
+import Link from "next/link";
+import { ArrowLeft, ArrowUpRight, InstagramLogo } from "@phosphor-icons/react/dist/ssr";
+import { getPublicNewsArchive } from "@/lib/public-data";
+import { SiteHeader } from "@/components/layout/SiteHeader";
+import { SiteFooter } from "@/components/layout/SiteFooter";
+import { NewsArchiveGrid } from "@/components/news/NewsArchiveGrid";
+import { Button } from "@/components/ui/Button";
+import { SITE_INFO } from "@/content/site";
+
+export const dynamic = "force-dynamic";
+
+export const metadata = {
+  title: "News & Instagram Dispatches",
+  description:
+    "Campus announcements, workshops, outreach drives, and live @cai.christlavasa Instagram updates.",
+};
+
+export default async function NewsArchivePage() {
+  const items = await getPublicNewsArchive();
+
+  return (
+    <div className="flex min-h-[100dvh] flex-col bg-day-50 text-ink-dark">
+      <SiteHeader defaultTheme="day" />
+      <main data-theme="day" className="mx-auto w-full max-w-[1320px] flex-1 px-4 pt-28 pb-24 sm:px-8">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 font-mono text-xs text-ink-dark-muted hover:text-ink-dark"
+            >
+              <ArrowLeft size={14} weight="bold" />
+              Back to home
+            </Link>
+            <h1 className="mt-4 text-4xl font-bold leading-[1.04] tracking-tight text-ink-dark sm:text-6xl">
+              News and dispatches
+            </h1>
+            <p className="mt-3 max-w-[58ch] text-base leading-relaxed text-ink-dark-muted">
+              Verified announcements from Block 4 Innovation Centre and synced updates from{" "}
+              {SITE_INFO.instagramHandle}.
+            </p>
+          </div>
+          <Button href={SITE_INFO.instagramUrl} external variant="secondary" tone="day">
+            <InstagramLogo size={15} weight="bold" />
+            Follow {SITE_INFO.instagramHandle}
+            <ArrowUpRight size={14} weight="bold" />
+          </Button>
+        </div>
+
+        <div className="mt-10">
+          <NewsArchiveGrid items={items} />
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
