@@ -64,7 +64,7 @@ export function KineticManifesto() {
       <section
         ref={domeRef}
         data-theme="day"
-        className="relative z-10 overflow-hidden bg-day-50 pt-24 pb-20 text-ink-dark sm:pt-32 sm:pb-24"
+        className="relative z-10 overflow-hidden bg-day-50 pt-20 pb-16 text-ink-dark sm:pt-24 sm:pb-20"
       >
         <div className="mx-auto max-w-[1320px] px-4 sm:px-8">
           <div className="max-w-5xl">
@@ -79,9 +79,14 @@ export function KineticManifesto() {
             />
           </div>
 
-          <div className="mt-14 grid grid-cols-1 gap-10 border-t border-ink-dark/14 pt-10 md:grid-cols-3">
+          <div className="mt-14 grid grid-cols-1 gap-8 pt-2 md:grid-cols-3 md:gap-10">
             {MANIFESTO_FACTS.map((fact, idx) => (
-              <ScrollReveal key={fact.label} variant="rise" delay={idx * 0.08}>
+              <ScrollReveal
+                key={fact.label}
+                variant="rise"
+                delay={idx * 0.08}
+                className="border-t border-ink-dark/14 pt-6"
+              >
                 <p className="font-mono text-xs text-gold-700">{fact.label}</p>
                 <h3 className="mt-2 text-lg font-semibold text-ink-dark">{fact.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-ink-dark-muted">{fact.body}</p>

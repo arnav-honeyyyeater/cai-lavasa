@@ -23,12 +23,12 @@ export default async function NewsletterArchivePage() {
         <div className="mx-auto max-w-[1320px] px-4 pb-12 sm:px-8">
           <Link
             href="/"
-            className="inline-flex items-center gap-2 font-mono text-xs text-ink-dark-muted hover:text-ink-dark"
+            className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-dark-muted hover:text-cobalt-500"
           >
             <ArrowLeft size={14} weight="bold" />
             Back to home
           </Link>
-          <h1 className="mt-4 text-4xl font-bold leading-[1.04] tracking-tight text-ink-dark sm:text-6xl">
+          <h1 className="mt-4 text-4xl font-bold leading-[1.06] tracking-tight text-ink-dark sm:text-5xl">
             Newsletter archive
           </h1>
           <p className="mt-3 max-w-[58ch] text-base leading-relaxed text-ink-dark-muted">
@@ -84,7 +84,12 @@ export default async function NewsletterArchivePage() {
           </div>
         </div>
 
-        <NewsletterSection issues={issues} />
+        <NewsletterSection
+          issues={[]}
+          showIssues={false}
+          showMembershipCard={false}
+          showBrowseLink={false}
+        />
       </main>
       <SiteFooter />
     </div>

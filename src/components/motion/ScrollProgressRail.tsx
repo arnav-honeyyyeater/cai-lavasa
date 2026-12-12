@@ -1,14 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { motion, useReducedMotion, useScroll, useSpring } from "motion/react";
+import { useIntroPhase } from "@/lib/intro-phase";
+
+const emptySubscribe = () => () => {};
 
 /**
  * Minimal Lusion-style right-edge scroll progress indicator.
- * Automatically switches contrast between Night (#00001c) and Daylight (#f7f8fb).
+ * Automatically switches contrast between Night and Daylight sections.
  */
 export function ScrollProgressRail() {
   const reduced = useReducedMotion();
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const phase = useIntroPhase();
   const { scrollYProgress } = useScroll();
   const smoothProgress = useSpring(scrollYProgress, {
     stiffness: 180,
@@ -38,14 +43,16 @@ export function ScrollProgressRail() {
     return () => io.disconnect();
   }, []);
 
-  if (reduced) return null;
+  if (mounted && reduced) return null;
+
+  const isSky = phase === "sky";
 
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none fixed top-[40vh] right-3 z-30 hidden h-[20vh] w-[3px] overflow-hidden rounded-full transition-colors duration-300 md:block ${
-        tone === "day" ? "bg-ink-dark/15" : "bg-ink-light/18"
-      }`}
+      className={`pointer-events-none fixed top-[40vh] right-4 z-30 hidden h-[20vh] w-[3px] overflow-hidden rounded-full transition-[opacity,background-color] duration-500 motion-reduce:hidden md:block ${
+        isSky ? "opacity-0" : "opacity-100"
+      } ${tone === "day" ? "bg-ink-dark/15" : "bg-ink-light/18"}`}
     >
       <motion.div
         style={{ scaleY: smoothProgress }}

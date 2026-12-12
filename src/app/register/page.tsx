@@ -23,26 +23,32 @@ export default async function RegisterPage() {
       <main data-theme="day" className="mx-auto w-full max-w-[1320px] flex-1 px-4 pt-28 pb-24 sm:px-8">
         <Link
           href="/"
-          className="inline-flex items-center gap-2 font-mono text-xs text-ink-dark-muted hover:text-ink-dark"
+          className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-dark-muted hover:text-cobalt-500"
         >
           <ArrowLeft size={14} weight="bold" />
           Back to home
         </Link>
 
-        <div className="mt-6 grid grid-cols-1 gap-12 lg:grid-cols-12">
-          <div className="lg:col-span-5">
-            <p className="font-mono text-xs font-medium tracking-[0.06em] text-gold-700 uppercase">
-              Student Membership Intake
-            </p>
-            <h1 className="mt-2 text-4xl font-bold leading-[1.06] tracking-tight text-ink-dark sm:text-5xl">
-              Join CAI Lavasa
-            </h1>
-            <p className="mt-4 text-base leading-relaxed text-ink-dark-muted">
-              Register your interest in joining one of the seven Centre for Artificial
-              Intelligence committees at Block 4 Innovation Centre.
-            </p>
+        <div className="mt-6">
+          <p className="font-mono text-xs font-medium tracking-[0.06em] text-gold-700 uppercase">
+            Student Membership Intake
+          </p>
+          <h1 className="mt-4 text-4xl font-bold leading-[1.06] tracking-tight text-ink-dark sm:text-5xl">
+            Join CAI Lavasa
+          </h1>
+          <p className="mt-3 max-w-[60ch] text-base leading-relaxed text-ink-dark-muted">
+            Register your interest in joining one of the seven Centre for Artificial
+            Intelligence committees at Block 4 Innovation Centre.
+          </p>
+        </div>
 
-            <div className="mt-8 space-y-3 border-t border-ink-dark/12 pt-6">
+        <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12">
+          <div className="lg:col-span-7 lg:order-2">
+            <RegistrationForm committees={committees} />
+          </div>
+
+          <div className="lg:col-span-5 lg:order-1">
+            <div className="space-y-3 border-t border-ink-dark/12 pt-6">
               <p className="font-mono text-xs font-semibold text-ink-dark uppercase">
                 Available Committees
               </p>
@@ -71,10 +77,6 @@ export default async function RegisterPage() {
                 {SITE_INFO.email}
               </a>
             </div>
-          </div>
-
-          <div className="lg:col-span-7">
-            <RegistrationForm committees={committees} />
           </div>
         </div>
       </main>

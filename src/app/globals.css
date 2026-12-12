@@ -376,13 +376,14 @@ body {
 }
 
 .esa-cursor[data-hover="true"] .esa-cursor__ring > span {
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
   border-color: #ffffff;
-  transform: scale(1.85);
+  transform: scale(1.45);
 }
 
 .esa-cursor[data-hover="true"] .esa-cursor__dot::before {
-  transform: scale(0);
+  transform: scale(0.75);
+  opacity: 0.35;
 }
 
 @media (hover: none) {

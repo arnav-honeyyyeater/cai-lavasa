@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import Matter from "matter-js";
@@ -10,7 +10,6 @@ import { ArrowUpRight, GridFour, InstagramLogo } from "@phosphor-icons/react";
 import { KineticText } from "@/components/motion/KineticText";
 import { ScrollReveal } from "@/components/motion/ScrollReveal";
 import { Section } from "@/components/ui/Section";
-import { Button } from "@/components/ui/Button";
 import { SITE_INFO } from "@/content/site";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -29,6 +28,20 @@ export interface PublicNewsItem {
 
 interface FallingNewsSectionProps {
   items: PublicNewsItem[];
+}
+
+function subscribeReducedMotion(onStoreChange: () => void): () => void {
+  const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mql.addEventListener("change", onStoreChange);
+  return () => mql.removeEventListener("change", onStoreChange);
+}
+
+function getReducedMotionSnapshot(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function getReducedMotionServerSnapshot(): boolean {
+  return false;
 }
 
 function formatDate(iso: string): string {
@@ -55,6 +68,11 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
   const [staticGrid, setStaticGrid] = useState(false);
+  const isReducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    getReducedMotionServerSnapshot
+  );
 
   const visibleItems = useMemo(() => items.slice(0, 6), [items]);
 
@@ -63,9 +81,8 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
     const stage = stageRef.current;
     if (!section || !stage || visibleItems.length === 0) return;
 
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const isDesktop = window.innerWidth >= 1024;
-    if (reduced || !isDesktop || staticGrid) {
+    if (isReducedMotion || !isDesktop || staticGrid) {
       return;
     }
 
@@ -74,9 +91,9 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
     const cols = 3;
     const gap = 18;
     const padX = 20;
-    const padY = 24;
+    const padY = 26;
     const cardW = Math.floor((width - padX * 2 - gap * (cols - 1)) / cols);
-    const cardH = 248;
+    const cardH = 268;
 
     const targets = visibleItems.map((_, i) => {
       const col = i % cols;
@@ -98,7 +115,7 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
     const n = visibleItems.length;
     const bodies = visibleItems.map((_, i) => {
       const spawnX = n > 1 ? width * (0.16 + (0.68 * i) / (n - 1)) : width * 0.5;
-      const spawnY = -40 - (i % 2) * 140;
+      const spawnY = cardH / 2 + 16 + (i % 2) * 32;
       return Matter.Bodies.rectangle(spawnX, spawnY, cardW, cardH, {
         chamfer: { radius: 14 },
         restitution: 0.1,
@@ -141,16 +158,19 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
     io.observe(stage);
 
     const morphTrigger = ScrollTrigger.create({
-      trigger: section,
-      start: "top 88px",
-      end: "+=340",
-      pin: true,
-      scrub: 0.5,
+      trigger: stage,
+      start: "top 75%",
+      end: "center 35%",
+      pin: false,
+      scrub: 0.45,
       invalidateOnRefresh: true,
       onUpdate: (self) => {
         morph = Math.min(1, Math.max(0, (self.progress - 0.1) / 0.8));
       },
     });
+    if (morphTrigger.progress === 1) {
+      morph = 1;
+    }
 
     const renderFrame = (now: number) => {
       const dt = Math.min(32, now - lastTime);
@@ -191,7 +211,7 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
       Matter.World.clear(engine.world, false);
       Matter.Engine.clear(engine);
     };
-  }, [visibleItems, staticGrid]);
+  }, [visibleItems, staticGrid, isReducedMotion]);
 
   return (
     <Section id="news" theme="day" surface="base" className="border-t border-ink-dark/10">
@@ -231,14 +251,16 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
             </Link>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setStaticGrid((s) => !s)}
-            className="hidden cursor-pointer items-center gap-1.5 font-mono text-xs text-ink-dark-muted transition-colors hover:text-ink-dark lg:inline-flex"
-          >
-            <GridFour size={14} />
-            {staticGrid ? "Interactive pile view" : "Switch to static grid"}
-          </button>
+          {!isReducedMotion && (
+            <button
+              type="button"
+              onClick={() => setStaticGrid((s) => !s)}
+              className="hidden cursor-pointer items-center gap-1.5 font-mono text-xs text-ink-dark-muted transition-colors hover:text-ink-dark lg:inline-flex"
+            >
+              <GridFour size={14} />
+              {staticGrid ? "Interactive pile view" : "Switch to static grid"}
+            </button>
+          )}
           </div>
         </ScrollReveal>
 
@@ -252,7 +274,7 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
         ) : (
           <>
             <div className="mt-8 hidden lg:block">
-              {staticGrid ? (
+              {isReducedMotion || staticGrid ? (
                 <div className="grid grid-cols-3 gap-5">
                   {visibleItems.map((item) => (
                     <NewsCardBody key={item.id} item={item} />
@@ -261,7 +283,7 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
               ) : (
                 <div
                   ref={stageRef}
-                  className="relative h-[600px] w-full overflow-hidden rounded-[2px] border border-ink-dark/12 bg-day-50"
+                  className="relative h-[620px] w-full overflow-hidden rounded-[2px] border border-ink-dark/12 bg-day-50"
                 >
                   {visibleItems.map((item, idx) => (
                     <div
@@ -287,13 +309,6 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
             </div>
           </>
         )}
-
-        <div className="mt-10 flex justify-end lg:hidden">
-          <Button href="/news" variant="secondary" tone="day">
-            All dispatches
-            <ArrowUpRight size={14} weight="bold" />
-          </Button>
-        </div>
       </div>
     </Section>
   );
@@ -306,16 +321,43 @@ function NewsCardBody({ item }: { item: PublicNewsItem }) {
   return (
     <article className="group flex h-full flex-col justify-between overflow-hidden rounded-[2px] border border-ink-dark/14 bg-day-white shadow-[0_12px_28px_rgba(10,21,48,0.08)] transition-colors hover:border-night-950/40">
       <div>
-        {item.coverUrl && (
-          <div className="relative h-24 w-full overflow-hidden bg-day-100">
+        {item.coverUrl ? (
+          <div className="relative h-28 w-full overflow-hidden bg-day-100">
             <Image
               src={item.coverUrl}
               alt={item.title}
               fill
               sizes="(max-width: 1024px) 90vw, 400px"
               unoptimized={isApiMedia}
-              className="ev-thumb object-cover object-[50%_25%]"
+              className="ev-thumb object-cover object-[50%_35%]"
             />
+          </div>
+        ) : (
+          <div className="relative flex h-28 w-full items-end justify-between overflow-hidden bg-night-950 p-4 text-ink-light">
+            <svg
+              viewBox="0 0 200 112"
+              fill="none"
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-6 -right-6 h-36 w-36 text-ink-light/15"
+            >
+              <circle cx="120" cy="48" r="46" stroke="currentColor" strokeWidth="1" />
+              <circle
+                cx="120"
+                cy="48"
+                r="30"
+                stroke="currentColor"
+                strokeWidth="1"
+                strokeDasharray="3 4"
+                className="text-gold-400/45"
+              />
+              <circle cx="120" cy="48" r="2.5" fill="currentColor" className="text-gold-400/70" />
+            </svg>
+            <span className="relative z-10 font-mono text-xs text-gold-400">
+              {item.category}
+            </span>
+            <span className="relative z-10 font-mono text-[10px] tracking-[0.14em] text-ink-light-muted">
+              CAI Lavasa
+            </span>
           </div>
         )}
         <div className="p-4">

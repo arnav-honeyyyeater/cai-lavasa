@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowUpRight, CheckCircle, EnvelopeSimple, PaperPlaneTilt } from "@phosphor-icons/react";
+import { ArrowUpRight, CheckCircle, PaperPlaneTilt } from "@phosphor-icons/react";
 import { KineticText } from "@/components/motion/KineticText";
 import { ScrollReveal } from "@/components/motion/ScrollReveal";
 import { Section } from "@/components/ui/Section";
@@ -22,12 +22,33 @@ export interface PublicIssue {
   publishedAt: string;
 }
 
-export function NewsletterSection({ issues }: { issues: PublicIssue[] }) {
+const emptySubscribe = () => () => {};
+
+interface NewsletterSectionProps {
+  issues: PublicIssue[];
+  showIssues?: boolean;
+  showMembershipCard?: boolean;
+  showBrowseLink?: boolean;
+}
+
+export function NewsletterSection({
+  issues,
+  showIssues = true,
+  showMembershipCard = true,
+  showBrowseLink = true,
+}: NewsletterSectionProps) {
   const [email, setEmail] = useState("");
   const [website, setWebsite] = useState(""); // honeypot
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [message, setMessage] = useState("");
   const reduced = useReducedMotion();
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  const isReduced = mounted && Boolean(reduced);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -55,41 +76,136 @@ export function NewsletterSection({ issues }: { issues: PublicIssue[] }) {
     }
   }
 
+  const subscribeForm = (
+    <form onSubmit={onSubmit} className={showIssues ? "mt-5 space-y-3" : "space-y-3"} noValidate>
+      <label
+        htmlFor="newsletter-email"
+        className="block font-mono text-xs font-medium text-ink-dark"
+      >
+        University or personal email
+      </label>
+      <div className="flex flex-col gap-2.5 sm:flex-row">
+        <input
+          id="newsletter-email"
+          type="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="name@christuniversity.in"
+          className="h-11 flex-1 rounded-[2px] border border-ink-dark/25 bg-day-white px-4 text-sm text-ink-dark placeholder:text-ink-dark-muted/70 focus:border-cobalt-500 focus:outline-none"
+        />
+        <input
+          type="text"
+          name="website"
+          tabIndex={-1}
+          autoComplete="off"
+          value={website}
+          onChange={(e) => setWebsite(e.target.value)}
+          className="hidden"
+          aria-hidden="true"
+        />
+        <Button
+          type="submit"
+          variant="primary"
+          tone="day"
+          disabled={status === "submitting"}
+          className="shrink-0"
+        >
+          <PaperPlaneTilt size={15} weight="bold" />
+          {status === "submitting" ? "Joining..." : "Subscribe"}
+        </Button>
+      </div>
+
+      <AnimatePresence mode="wait">
+        {status === "success" && (
+          <motion.p
+            key="nl-ok"
+            initial={isReduced ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25, ease: EASE_OUT }}
+            role="status"
+            className="flex items-center gap-2 text-xs font-medium text-ok-dark"
+          >
+            <CheckCircle size={15} weight="fill" />
+            {message}
+          </motion.p>
+        )}
+        {status === "error" && (
+          <motion.p
+            key="nl-err"
+            initial={isReduced ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25, ease: EASE_OUT }}
+            role="alert"
+            className="text-xs font-medium text-err-dark"
+          >
+            {message}
+          </motion.p>
+        )}
+      </AnimatePresence>
+    </form>
+  );
+
+  if (!showIssues) {
+    return (
+      <Section id="newsletter" theme="day" surface="raised" className="border-t border-ink-dark/10">
+        <ScrollReveal immediate>
+          <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-12">
+            <div className="lg:col-span-5">
+              <h2 className="text-3xl font-bold leading-[1.08] tracking-tight text-ink-dark sm:text-4xl">
+                Subscribe to dispatches
+              </h2>
+              <p className="mt-2.5 max-w-[46ch] text-sm leading-relaxed text-ink-dark-muted">
+                Monthly editions covering campus workshops, faculty seminars, student research, and
+                VidyalAI outreach.
+              </p>
+              {showBrowseLink && (
+                <div className="mt-5">
+                  <Button href="/newsletter" variant="text" tone="day">
+                    Browse all issues
+                    <ArrowUpRight size={14} weight="bold" />
+                  </Button>
+                </div>
+              )}
+            </div>
+            <div className="lg:col-span-7">{subscribeForm}</div>
+          </div>
+        </ScrollReveal>
+      </Section>
+    );
+  }
+
   return (
     <Section id="newsletter" theme="day" surface="raised" className="border-t border-ink-dark/10">
       <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
         <div className="space-y-8 lg:col-span-5">
-          {/* Membership Registration CTA Card */}
-          <ScrollReveal variant="rise">
-            <div className="rounded-[2px] border border-night-950/15 bg-night-950 p-7 text-ink-light">
-              <p className="font-mono text-xs tracking-[0.08em] text-gold-400 uppercase">
-                Membership & Dispatches
-              </p>
-              <h2 className="mt-2 text-2xl font-bold leading-snug text-ink-light">
-                Join the Centre for AI
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-ink-light-muted">
-                Register for one of our seven student committees. Confirmation and screening updates
-                are sent directly from {SITE_INFO.email}.
-              </p>
-              <div className="mt-5 flex flex-wrap items-center gap-3">
-                <Button href="/register" variant="primary" tone="night">
-                  Register as member
-                  <ArrowUpRight size={14} weight="bold" />
-                </Button>
-                <a
-                  href={`mailto:${SITE_INFO.email}`}
-                  className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-light-muted hover:text-gold-400"
-                >
-                  <EnvelopeSimple size={14} weight="bold" />
-                  {SITE_INFO.email}
-                </a>
+          {showMembershipCard && (
+            <ScrollReveal variant="rise">
+              <div className="rounded-[2px] border border-night-950/15 bg-night-950 p-7 text-ink-light">
+                <p className="font-mono text-xs tracking-[0.08em] text-gold-400 uppercase">
+                  Membership & Dispatches
+                </p>
+                <h2 className="mt-2 text-2xl font-bold leading-snug text-ink-light">
+                  Join the Centre for AI
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-ink-light-muted">
+                  Register for one of our seven student committees. Screening updates are sent from{" "}
+                  {SITE_INFO.email}.
+                </p>
+                <div className="mt-5">
+                  <Button href="/register" variant="primary" tone="night">
+                    Register as member
+                    <ArrowUpRight size={14} weight="bold" />
+                  </Button>
+                </div>
               </div>
-            </div>
-          </ScrollReveal>
+            </ScrollReveal>
+          )}
 
           {/* Newsletter Signup Form */}
-          <ScrollReveal variant="rise" delay={0.1}>
+          <ScrollReveal variant="rise" delay={showMembershipCard ? 0.1 : 0}>
             <div>
               <KineticText
                 as="h3"
@@ -102,82 +218,16 @@ export function NewsletterSection({ issues }: { issues: PublicIssue[] }) {
                 VidyalAI outreach.
               </p>
 
-              <form onSubmit={onSubmit} className="mt-5 space-y-3" noValidate>
-                <label
-                  htmlFor="newsletter-email"
-                  className="block font-mono text-xs font-medium text-ink-dark"
-                >
-                  University or personal email
-                </label>
-                <div className="flex flex-col gap-2.5 sm:flex-row">
-                  <input
-                    id="newsletter-email"
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@christuniversity.in"
-                    className="h-11 flex-1 rounded-[2px] border border-ink-dark/25 bg-day-white px-4 text-sm text-ink-dark placeholder:text-ink-dark-muted/70 focus:border-cobalt-500 focus:outline-none"
-                  />
-                  <input
-                    type="text"
-                    name="website"
-                    tabIndex={-1}
-                    autoComplete="off"
-                    value={website}
-                    onChange={(e) => setWebsite(e.target.value)}
-                    className="hidden"
-                    aria-hidden="true"
-                  />
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    tone="day"
-                    disabled={status === "submitting"}
-                    className="shrink-0"
-                  >
-                    <PaperPlaneTilt size={15} weight="bold" />
-                    {status === "submitting" ? "Joining..." : "Subscribe"}
+              {subscribeForm}
+
+              {showBrowseLink && (
+                <div className="mt-6">
+                  <Button href="/newsletter" variant="text" tone="day">
+                    Browse all issues
+                    <ArrowUpRight size={14} weight="bold" />
                   </Button>
                 </div>
-
-                <AnimatePresence mode="wait">
-                  {status === "success" && (
-                    <motion.p
-                      key="nl-ok"
-                      initial={reduced ? false : { opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.25, ease: EASE_OUT }}
-                      role="status"
-                      className="flex items-center gap-2 text-xs font-medium text-ok-dark"
-                    >
-                      <CheckCircle size={15} weight="fill" />
-                      {message}
-                    </motion.p>
-                  )}
-                  {status === "error" && (
-                    <motion.p
-                      key="nl-err"
-                      initial={reduced ? false : { opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.25, ease: EASE_OUT }}
-                      role="alert"
-                      className="text-xs font-medium text-err-dark"
-                    >
-                      {message}
-                    </motion.p>
-                  )}
-                </AnimatePresence>
-              </form>
-
-              <div className="mt-6">
-                <Button href="/newsletter" variant="text" tone="day">
-                  Browse all issues
-                  <ArrowUpRight size={14} weight="bold" />
-                </Button>
-              </div>
+              )}
             </div>
           </ScrollReveal>
         </div>

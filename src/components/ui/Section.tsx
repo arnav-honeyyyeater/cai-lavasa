@@ -30,7 +30,7 @@ export function Section({
     <section
       id={id}
       data-theme={theme}
-      className={`relative py-24 sm:py-32 ${bg} ${className}`.trim()}
+      className={`relative py-16 sm:py-24 ${bg} ${className}`.trim()}
     >
       <div className="mx-auto max-w-[1320px] px-4 sm:px-8">{children}</div>
 

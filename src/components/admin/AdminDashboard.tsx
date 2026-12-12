@@ -210,27 +210,27 @@ export function AdminDashboard({ user }: { user: SessionUser }) {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-[#040712] text-white">
+    <div className="min-h-[100dvh] bg-night-950 text-ink-light">
       {/* Top Admin Header */}
-      <header className="sticky top-0 z-30 border-b border-white/12 bg-[#00001c]/95 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between px-4 sm:px-8">
-          <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-30 border-b border-ink-light/12 bg-night-950/95 backdrop-blur-md">
+        <div className="mx-auto flex min-h-16 max-w-[1400px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:flex-nowrap sm:px-8 sm:py-0">
+          <div className="flex min-w-0 items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/cai-emblem.svg" alt="CAI" className="h-8 w-8 object-contain" />
-            <div>
-              <p className="font-display text-lg font-bold tracking-wide uppercase">
+            <img src="/brand/cai-emblem.svg" alt="CAI" className="h-8 w-8 shrink-0 object-contain" />
+            <div className="min-w-0">
+              <p className="truncate font-display text-lg font-bold tracking-wide uppercase">
                 CAI Admin Console
               </p>
-              <p className="font-mono text-[10px] tracking-[0.16em] text-[#dfc078] uppercase">
+              <p className="truncate font-mono text-[10px] tracking-[0.16em] text-gold-400 uppercase">
                 {user.displayName} · ROLE: {user.role}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 border border-white/20 px-3 py-1.5 font-mono text-[11px] tracking-[0.14em] text-white/85 uppercase hover:border-[#b69143] hover:text-[#dfc078]"
+              className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap border border-ink-light/20 px-3 font-mono text-[11px] tracking-[0.14em] text-ink-light/85 uppercase transition-colors hover:border-gold-500 hover:text-gold-400"
             >
               Public Site
               <ArrowSquareOut size={14} />
@@ -238,7 +238,7 @@ export function AdminDashboard({ user }: { user: SessionUser }) {
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex cursor-pointer items-center gap-1.5 border border-rose-400/40 px-3 py-1.5 font-mono text-[11px] tracking-[0.14em] text-rose-200 uppercase hover:bg-rose-950/60"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 whitespace-nowrap border border-err-light/40 px-3 font-mono text-[11px] tracking-[0.14em] text-err-light uppercase transition-colors hover:bg-err-light/10"
             >
               <SignOut size={14} weight="bold" />
               Sign Out
@@ -249,7 +249,7 @@ export function AdminDashboard({ user }: { user: SessionUser }) {
 
       <div className="mx-auto max-w-[1400px] px-4 py-8 sm:px-8">
         {user.mustChangePassword && (
-          <div className="mb-6 border border-amber-400/50 bg-amber-950/40 px-4 py-3 text-sm text-amber-200">
+          <div className="mb-6 border border-gold-400/50 bg-gold-500/10 px-4 py-3 text-sm text-gold-400">
             Security action required: rotate your initial password inside the Security tab.
           </div>
         )}
@@ -259,8 +259,8 @@ export function AdminDashboard({ user }: { user: SessionUser }) {
             role="status"
             className={`mb-6 border px-4 py-3 text-sm ${
               notice.type === "ok"
-                ? "border-emerald-400/40 bg-emerald-950/40 text-emerald-200"
-                : "border-rose-400/40 bg-rose-950/40 text-rose-200"
+                ? "border-ok-light/40 bg-ok-light/10 text-ok-light"
+                : "border-err-light/40 bg-err-light/10 text-err-light"
             }`}
           >
             {notice.text}
@@ -270,17 +270,17 @@ export function AdminDashboard({ user }: { user: SessionUser }) {
         {/* Role-Scoped Tabs */}
         <nav
           aria-label="Admin sections"
-          className="mb-8 flex flex-wrap gap-2 border-b border-white/12 pb-4"
+          className="mb-8 flex flex-wrap gap-2 border-b border-ink-light/12 pb-4"
         >
           {allowedTabs.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border px-3 py-2 font-mono text-[11px] font-semibold tracking-[0.11em] uppercase transition-colors ${
+              className={`inline-flex h-9 cursor-pointer items-center gap-2 whitespace-nowrap border px-3 font-mono text-[11px] font-semibold tracking-[0.11em] uppercase transition-colors ${
                 activeTab === tab.id
-                  ? "border-[#b69143] bg-[#b69143] text-[#00001c]"
-                  : "border-white/15 bg-[#0a1024] text-white/80 hover:border-white/35"
+                  ? "border-gold-500 bg-gold-500 text-night-950"
+                  : "border-ink-light/12 bg-night-900 text-ink-light/80 hover:border-ink-light/30"
               }`}
             >
               {tab.icon}
@@ -327,10 +327,8 @@ function AttendancePanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
     const data = await res.json();
     setSessions(data.sessions ?? []);
     setRollup(data.memberRollup ?? []);
-    if (!activeId && data.sessions?.[0]?.id) {
-      setActiveId(data.sessions[0].id);
-    }
-  }, [activeId]);
+    setActiveId((prev) => prev ?? data.sessions?.[0]?.id ?? null);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -340,14 +338,12 @@ function AttendancePanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
         if (!active || !data) return;
         setSessions(data.sessions ?? []);
         setRollup(data.memberRollup ?? []);
-        if (!activeId && data.sessions?.[0]?.id) {
-          setActiveId(data.sessions[0].id);
-        }
+        setActiveId((prev) => prev ?? data.sessions?.[0]?.id ?? null);
       });
     return () => {
       active = false;
     };
-  }, [activeId]);
+  }, []);
 
   useEffect(() => {
     if (!activeId) return;
@@ -426,12 +422,12 @@ function AttendancePanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
         {/* Left: Create + List Sessions */}
         <div className="space-y-6 lg:col-span-4">
-          <form onSubmit={createSession} className="border border-white/15 bg-[#0a1024] p-5 space-y-4">
-            <h2 className="font-mono text-xs font-semibold tracking-[0.16em] text-[#dfc078] uppercase">
+          <form onSubmit={createSession} className="space-y-4 border border-ink-light/12 bg-night-900 p-5">
+            <h2 className="font-mono text-xs font-semibold tracking-[0.16em] text-gold-400 uppercase">
               New Attendance Session
             </h2>
             <div>
-              <label className="block font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+              <label className="block font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
                 Session Title
               </label>
               <input
@@ -439,12 +435,12 @@ function AttendancePanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Weekly Research Lab"
-                className="mt-1.5 h-10 w-full border border-white/20 bg-[#050916] px-3 text-sm text-white"
+                className="mt-1.5 h-10 w-full border border-ink-light/20 bg-night-800 px-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+                <label className="block font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
                   Date
                 </label>
                 <input
@@ -452,17 +448,17 @@ function AttendancePanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
                   required
                   value={sessionDate}
                   onChange={(e) => setSessionDate(e.target.value)}
-                  className="mt-1.5 h-10 w-full border border-white/20 bg-[#050916] px-2.5 text-sm text-white"
+                  className="mt-1.5 h-10 w-full border border-ink-light/20 bg-night-800 px-2.5 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+                <label className="block font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
                   Category
                 </label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="mt-1.5 h-10 w-full border border-white/20 bg-[#050916] px-2.5 text-sm text-white"
+                  className="mt-1.5 h-10 w-full border border-ink-light/20 bg-night-800 px-2.5 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
                 >
                   <option>Meeting</option>
                   <option>Workshop</option>
@@ -473,7 +469,7 @@ function AttendancePanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
             </div>
             <button
               type="submit"
-              className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 bg-[#b69143] font-mono text-xs font-semibold tracking-[0.14em] text-[#00001c] uppercase hover:bg-[#dfc078]"
+              className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 bg-gold-500 font-mono text-xs font-semibold tracking-[0.14em] text-night-950 uppercase transition-colors hover:bg-gold-400"
             >
               <Plus size={14} weight="bold" />
               Create Session
@@ -488,16 +484,16 @@ function AttendancePanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
                 onClick={() => setActiveId(s.id)}
                 className={`w-full cursor-pointer border p-4 text-left transition-colors ${
                   activeId === s.id
-                    ? "border-[#b69143] bg-[#0e1733]"
-                    : "border-white/12 bg-[#0a1024] hover:border-white/30"
+                    ? "border-gold-500 bg-night-800"
+                    : "border-ink-light/12 bg-night-900 hover:border-ink-light/30"
                 }`}
               >
-                <div className="flex items-center justify-between font-mono text-[10px] tracking-[0.14em] text-[#dfc078] uppercase">
+                <div className="flex items-center justify-between font-mono text-[10px] tracking-[0.14em] text-gold-400 uppercase">
                   <span>{s.category}</span>
                   <span>{s.sessionDate}</span>
                 </div>
-                <p className="mt-1 text-sm font-semibold text-white">{s.title}</p>
-                <p className="mt-1 font-mono text-[11px] text-[#98a3b8]">
+                <p className="mt-1 text-sm font-semibold text-ink-light">{s.title}</p>
+                <p className="mt-1 font-mono text-[11px] text-ink-light-muted">
                   Present: {s.presentCount} / {s.totalCount}
                 </p>
               </button>
@@ -511,10 +507,10 @@ function AttendancePanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
             <>
               <form
                 onSubmit={addRecord}
-                className="grid grid-cols-1 gap-3 border border-white/15 bg-[#0a1024] p-5 sm:grid-cols-12"
+                className="grid grid-cols-1 gap-3 border border-ink-light/12 bg-night-900 p-5 sm:grid-cols-12"
               >
                 <div className="sm:col-span-4">
-                  <label className="block font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+                  <label className="block font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
                     Member Name
                   </label>
                   <input
@@ -522,38 +518,38 @@ function AttendancePanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
                     value={memberName}
                     onChange={(e) => setMemberName(e.target.value)}
                     placeholder="Full name"
-                    className="mt-1 h-10 w-full border border-white/20 bg-[#050916] px-3 text-sm text-white"
+                    className="mt-1 h-10 w-full border border-ink-light/20 bg-night-800 px-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+                  <label className="block font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
                     Reg. No
                   </label>
                   <input
                     value={registerNumber}
                     onChange={(e) => setRegisterNumber(e.target.value)}
                     placeholder="241120XX"
-                    className="mt-1 h-10 w-full border border-white/20 bg-[#050916] px-3 text-sm text-white"
+                    className="mt-1 h-10 w-full border border-ink-light/20 bg-night-800 px-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
                   />
                 </div>
                 <div className="sm:col-span-4">
-                  <label className="block font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+                  <label className="block font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
                     Department
                   </label>
                   <input
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
-                    className="mt-1 h-10 w-full border border-white/20 bg-[#050916] px-3 text-sm text-white"
+                    className="mt-1 h-10 w-full border border-ink-light/20 bg-night-800 px-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+                  <label className="block font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
                     Status
                   </label>
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as AttendanceRecordRow["status"])}
-                    className="mt-1 h-10 w-full border border-white/20 bg-[#050916] px-2 text-sm text-white"
+                    className="mt-1 h-10 w-full border border-ink-light/20 bg-night-800 px-2 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
                   >
                     <option value="present">Present</option>
                     <option value="absent">Absent</option>
@@ -566,35 +562,35 @@ function AttendancePanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
                     value={remarks}
                     onChange={(e) => setRemarks(e.target.value)}
                     placeholder="Optional remarks"
-                    className="h-10 w-full border border-white/20 bg-[#050916] px-3 text-sm text-white"
+                    className="h-10 w-full border border-ink-light/20 bg-night-800 px-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
                   />
                 </div>
                 <div className="sm:col-span-3">
                   <button
                     type="submit"
-                    className="inline-flex h-10 w-full cursor-pointer items-center justify-center bg-[#b69143] font-mono text-xs font-semibold tracking-[0.14em] text-[#00001c] uppercase hover:bg-[#dfc078]"
+                    className="inline-flex h-10 w-full cursor-pointer items-center justify-center bg-gold-500 font-mono text-xs font-semibold tracking-[0.14em] text-night-950 uppercase transition-colors hover:bg-gold-400"
                   >
                     Save Entry
                   </button>
                 </div>
               </form>
 
-              <div className="border border-white/15 bg-[#0a1024]">
-                <div className="flex items-center justify-between border-b border-white/12 px-5 py-3.5">
-                  <h3 className="font-mono text-xs font-semibold tracking-[0.16em] text-[#dfc078] uppercase">
+              <div className="border border-ink-light/12 bg-night-900">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-light/12 px-5 py-3.5">
+                  <h3 className="font-mono text-xs font-semibold tracking-[0.16em] text-gold-400 uppercase">
                     Session Attendance Sheet ({records.length})
                   </h3>
                   <a
                     href={`/api/admin/attendance/sessions/${activeId}/records?format=csv`}
-                    className="inline-flex items-center gap-1.5 border border-white/20 px-3 py-1.5 font-mono text-[11px] tracking-[0.12em] uppercase hover:border-[#b69143] hover:text-[#dfc078]"
+                    className="inline-flex items-center gap-1.5 border border-ink-light/20 px-3 py-1.5 font-mono text-[11px] tracking-[0.12em] whitespace-nowrap uppercase transition-colors hover:border-gold-500 hover:text-gold-400"
                   >
                     <DownloadSimple size={14} weight="bold" />
                     Export CSV
                   </a>
                 </div>
-                <div className="overflow-x-auto">
+                <div className="hidden overflow-x-auto md:block">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-white/10 font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+                    <thead className="border-b border-ink-light/10 font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
                       <tr>
                         <th className="px-5 py-3">Member</th>
                         <th className="px-4 py-3">Reg. No</th>
@@ -602,14 +598,14 @@ function AttendancePanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
                         <th className="px-4 py-3">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/8">
+                    <tbody className="divide-y divide-ink-light/10">
                       {records.map((rec) => (
                         <tr key={rec.id}>
-                          <td className="px-5 py-3 font-medium text-white">{rec.memberName}</td>
-                          <td className="px-4 py-3 font-mono text-xs text-[#98a3b8]">
+                          <td className="px-5 py-3 font-medium text-ink-light">{rec.memberName}</td>
+                          <td className="px-4 py-3 font-mono text-xs text-ink-light-muted">
                             {rec.registerNumber || "-"}
                           </td>
-                          <td className="px-4 py-3 text-xs text-[#98a3b8]">{rec.department}</td>
+                          <td className="px-4 py-3 text-xs text-ink-light-muted">{rec.department}</td>
                           <td className="px-4 py-3">
                             <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap">
                               {(["present", "late", "absent", "excused"] as const).map((st) => (
@@ -619,8 +615,8 @@ function AttendancePanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
                                   onClick={() => quickStatus(rec, st)}
                                   className={`cursor-pointer border px-2 py-0.5 font-mono text-[10px] uppercase ${
                                     rec.status === st
-                                      ? "border-[#b69143] bg-[#b69143] text-[#00001c] font-bold"
-                                      : "border-white/15 text-white/60 hover:border-white/40"
+                                      ? "border-gold-500 bg-gold-500 font-bold text-night-950"
+                                      : "border-ink-light/15 text-ink-light/60 hover:border-ink-light/40"
                                   }`}
                                 >
                                   {st}
@@ -633,10 +629,39 @@ function AttendancePanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
                     </tbody>
                   </table>
                 </div>
+
+                <div className="divide-y divide-ink-light/10 md:hidden">
+                  {records.map((rec) => (
+                    <div key={rec.id} className="space-y-3 p-4">
+                      <div className="min-w-0">
+                        <p className="font-medium text-ink-light">{rec.memberName}</p>
+                        <p className="mt-0.5 font-mono text-xs text-ink-light-muted">
+                          {rec.registerNumber || "-"} · {rec.department}
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {(["present", "late", "absent", "excused"] as const).map((st) => (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() => quickStatus(rec, st)}
+                            className={`cursor-pointer border px-2 py-1.5 font-mono text-[10px] uppercase ${
+                              rec.status === st
+                                ? "border-gold-500 bg-gold-500 font-bold text-night-950"
+                                : "border-ink-light/15 text-ink-light/70 hover:border-ink-light/40"
+                            }`}
+                          >
+                            {st}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </>
           ) : (
-            <div className="border border-white/15 bg-[#0a1024] p-8 text-sm text-[#98a3b8]">
+            <div className="border border-ink-light/12 bg-night-900 p-8 text-sm text-ink-light-muted">
               Select or create an attendance session to mark attendance.
             </div>
           )}
@@ -644,15 +669,15 @@ function AttendancePanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
       </div>
 
       {/* All-Member Rollup across every session */}
-      <div className="border border-white/15 bg-[#0a1024]">
-        <div className="border-b border-white/12 px-5 py-3.5">
-          <h3 className="font-mono text-xs font-semibold tracking-[0.16em] text-[#dfc078] uppercase">
+      <div className="border border-ink-light/12 bg-night-900">
+        <div className="border-b border-ink-light/12 px-5 py-3.5">
+          <h3 className="font-mono text-xs font-semibold tracking-[0.16em] text-gold-400 uppercase">
             Overall Attendance Rollup (All Sessions)
           </h3>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-white/10 font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+            <thead className="border-b border-ink-light/10 font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
               <tr>
                 <th className="px-5 py-3">Member</th>
                 <th className="px-4 py-3">Reg. No</th>
@@ -661,7 +686,7 @@ function AttendancePanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
                 <th className="px-4 py-3">Rate</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/8">
+            <tbody className="divide-y divide-ink-light/10">
               {rollup.map((r, i) => {
                 const pct =
                   r.totalSessions > 0
@@ -669,15 +694,15 @@ function AttendancePanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
                     : 0;
                 return (
                   <tr key={`${r.registerNumber}-${r.memberName}-${i}`}>
-                    <td className="px-5 py-3 font-medium text-white">{r.memberName}</td>
-                    <td className="px-4 py-3 font-mono text-xs text-[#98a3b8]">
+                    <td className="px-5 py-3 font-medium text-ink-light">{r.memberName}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-ink-light-muted">
                       {r.registerNumber || "-"}
                     </td>
-                    <td className="px-4 py-3 text-xs text-[#98a3b8]">{r.department}</td>
+                    <td className="px-4 py-3 text-xs text-ink-light-muted">{r.department}</td>
                     <td className="px-4 py-3 font-mono text-xs">
                       {r.presentSessions} / {r.totalSessions}
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-[#dfc078]">{pct}%</td>
+                    <td className="px-4 py-3 font-mono text-xs text-gold-400">{pct}%</td>
                   </tr>
                 );
               })}
@@ -690,7 +715,7 @@ function AttendancePanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
 }
 
 /* ============================================================================
- * 2. NEWS PANEL (Newsletter + Root) — Feeds Falling-to-Grid News Section
+ * 2. NEWS PANEL (Newsletter + Root) - Feeds Falling-to-Grid News Section
  * ============================================================================ */
 function NewsPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
   const [items, setItems] = useState<NewsRow[]>([]);
@@ -787,23 +812,23 @@ function NewsPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 border border-[#b69143]/35 bg-[#0a1024] p-5 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-4 border border-gold-500/35 bg-night-900 p-5 sm:flex-row sm:items-center">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <InstagramLogo size={16} weight="bold" className="text-[#dfc078]" />
-            <h2 className="font-mono text-xs font-semibold tracking-[0.16em] text-[#dfc078] uppercase">
+            <InstagramLogo size={16} weight="bold" className="text-gold-400" />
+            <h2 className="font-mono text-xs font-semibold tracking-[0.16em] text-gold-400 uppercase">
               Instagram Auto-Sync ({igStatus?.handle || "@cai.christlavasa"})
             </h2>
-            <span className="border border-white/15 px-2 py-0.5 font-mono text-[10px] text-[#98a3b8] uppercase">
+            <span className="border border-ink-light/15 px-2 py-0.5 font-mono text-[10px] text-ink-light-muted uppercase">
               {igStatus?.configured ? `Provider: ${igStatus.provider}` : "Archive + Manual"}
             </span>
           </div>
-          <p className="text-xs text-[#98a3b8]">
+          <p className="text-xs text-ink-light-muted">
             {igStatus?.lastMessage ||
               "Syncs new posts from @cai.christlavasa directly into the News Falling Grid and /news archive."}
           </p>
           {igStatus?.lastSyncedAt && (
-            <p className="font-mono text-[10px] text-white/55">
+            <p className="font-mono text-[10px] text-ink-light/55">
               Last checked: {new Date(igStatus.lastSyncedAt).toLocaleString("en-IN")}
             </p>
           )}
@@ -812,7 +837,7 @@ function NewsPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
           type="button"
           onClick={syncInstagram}
           disabled={syncingIg}
-          className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 border border-[#b69143] bg-[#b69143]/15 px-4 font-mono text-xs font-semibold tracking-[0.12em] text-[#dfc078] uppercase transition-colors hover:bg-[#b69143] hover:text-[#00001c] disabled:opacity-50"
+          className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 border border-gold-500 bg-gold-500/15 px-4 font-mono text-xs font-semibold tracking-[0.12em] text-gold-400 uppercase transition-colors hover:bg-gold-500 hover:text-night-950 disabled:opacity-50"
         >
           <ArrowsClockwise size={14} weight="bold" />
           {syncingIg ? "Syncing..." : "Sync Instagram Now"}
@@ -820,23 +845,23 @@ function NewsPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        <form onSubmit={create} className="space-y-4 border border-white/15 bg-[#0a1024] p-6 lg:col-span-5">
-          <h2 className="font-mono text-xs font-semibold tracking-[0.16em] text-[#dfc078] uppercase">
+        <form onSubmit={create} className="space-y-4 border border-ink-light/12 bg-night-900 p-6 lg:col-span-5">
+          <h2 className="font-mono text-xs font-semibold tracking-[0.16em] text-gold-400 uppercase">
             Publish Falling-Grid News Card
           </h2>
           <div>
-            <label className="block font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+            <label className="block font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
               Headline
             </label>
             <input
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="mt-1.5 h-10 w-full border border-white/20 bg-[#050916] px-3 text-sm text-white"
+              className="mt-1.5 h-10 w-full border border-ink-light/20 bg-night-800 px-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
             />
           </div>
           <div>
-            <label className="block font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+            <label className="block font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
               Summary
             </label>
             <textarea
@@ -844,33 +869,33 @@ function NewsPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
               rows={3}
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
-              className="mt-1.5 w-full border border-white/20 bg-[#050916] p-3 text-sm text-white"
+              className="mt-1.5 w-full border border-ink-light/20 bg-night-800 p-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+              <label className="block font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
                 Category
               </label>
               <input
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="mt-1.5 h-10 w-full border border-white/20 bg-[#050916] px-3 text-sm text-white"
+                className="mt-1.5 h-10 w-full border border-ink-light/20 bg-night-800 px-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
               />
             </div>
             <div>
-              <label className="block font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+              <label className="block font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
                 Source Desk
               </label>
               <input
                 value={sourceLabel}
                 onChange={(e) => setSourceLabel(e.target.value)}
-                className="mt-1.5 h-10 w-full border border-white/20 bg-[#050916] px-3 text-sm text-white"
+                className="mt-1.5 h-10 w-full border border-ink-light/20 bg-night-800 px-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
               />
             </div>
           </div>
           <div>
-            <label className="block font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+            <label className="block font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
               External Link (optional)
             </label>
             <input
@@ -878,12 +903,12 @@ function NewsPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
               value={externalUrl}
               onChange={(e) => setExternalUrl(e.target.value)}
               placeholder="https://..."
-              className="mt-1.5 h-10 w-full border border-white/20 bg-[#050916] px-3 text-sm text-white"
+              className="mt-1.5 h-10 w-full border border-ink-light/20 bg-night-800 px-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
             />
           </div>
           <button
             type="submit"
-            className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 bg-[#b69143] font-mono text-xs font-semibold tracking-[0.14em] text-[#00001c] uppercase hover:bg-[#dfc078]"
+            className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 bg-gold-500 font-mono text-xs font-semibold tracking-[0.14em] text-night-950 uppercase transition-colors hover:bg-gold-400"
           >
             <Plus size={14} weight="bold" />
             Publish News Card
@@ -894,22 +919,22 @@ function NewsPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
           {items.map((item) => (
             <div
               key={item.id}
-              className="flex flex-col justify-between gap-4 border border-white/15 bg-[#0a1024] p-5 sm:flex-row sm:items-center"
+              className="flex flex-col justify-between gap-4 border border-ink-light/12 bg-night-900 p-5 sm:flex-row sm:items-center"
             >
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[10px] tracking-[0.16em] text-[#dfc078] uppercase">
+                  <span className="font-mono text-[10px] tracking-[0.16em] text-gold-400 uppercase">
                     {item.category} · {item.sourceLabel}
                   </span>
                   {item.sourceType === "instagram" && (
-                    <span className="inline-flex items-center gap-1 border border-sky-400/35 bg-sky-950/50 px-2 py-0.5 font-mono text-[10px] text-sky-200 uppercase">
+                    <span className="inline-flex items-center gap-1 border border-cobalt-500/40 bg-cobalt-500/15 px-2 py-0.5 font-mono text-[10px] text-ink-light uppercase">
                       <InstagramLogo size={11} weight="bold" />
                       Instagram
                     </span>
                   )}
                 </div>
-                <h3 className="mt-1 text-base font-semibold text-white">{item.title}</h3>
-                <p className="mt-1 text-xs text-[#98a3b8]">{item.summary}</p>
+                <h3 className="mt-1 text-base font-semibold text-ink-light">{item.title}</h3>
+                <p className="mt-1 text-xs text-ink-light-muted">{item.summary}</p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <button
@@ -917,8 +942,8 @@ function NewsPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
                   onClick={() => togglePublish(item)}
                   className={`cursor-pointer border px-3 py-1.5 font-mono text-[10px] uppercase ${
                     item.published
-                      ? "border-emerald-400/50 text-emerald-300"
-                      : "border-white/20 text-white/60"
+                      ? "border-ok-light/50 text-ok-light"
+                      : "border-ink-light/20 text-ink-light/60"
                   }`}
                 >
                   {item.published ? "Published" : "Draft"}
@@ -927,7 +952,7 @@ function NewsPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
                   type="button"
                   onClick={() => remove(item.id)}
                   aria-label="Delete news item"
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center border border-rose-400/30 text-rose-300 hover:bg-rose-950/60"
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center border border-err-light/30 text-err-light hover:bg-err-light/10"
                 >
                   <Trash size={15} />
                 </button>
@@ -1022,16 +1047,16 @@ function NewsletterPanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border border-white/15 bg-[#0a1024] p-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 border border-ink-light/12 bg-night-900 p-5">
         <div>
-          <p className="font-mono text-[10px] tracking-[0.16em] text-[#dfc078] uppercase">
+          <p className="font-mono text-[10px] tracking-[0.16em] text-gold-400 uppercase">
             Active Subscribers · Sender: ai.lavasa@christuniversity.in
           </p>
           <p className="mt-1 font-display text-3xl font-bold">{subCount}</p>
         </div>
         <a
           href="/api/admin/subscribers?format=csv"
-          className="inline-flex items-center gap-2 border border-white/25 px-4 py-2 font-mono text-xs uppercase hover:border-[#b69143] hover:text-[#dfc078]"
+          className="inline-flex items-center gap-2 border border-ink-light/25 px-4 py-2 font-mono text-xs uppercase transition-colors hover:border-gold-500 hover:text-gold-400"
         >
           <DownloadSimple size={15} weight="bold" />
           Export Subscribers CSV
@@ -1039,34 +1064,34 @@ function NewsletterPanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        <form onSubmit={create} className="space-y-4 border border-white/15 bg-[#0a1024] p-6 lg:col-span-5">
-          <h2 className="font-mono text-xs font-semibold tracking-[0.16em] text-[#dfc078] uppercase">
+        <form onSubmit={create} className="space-y-4 border border-ink-light/12 bg-night-900 p-6 lg:col-span-5">
+          <h2 className="font-mono text-xs font-semibold tracking-[0.16em] text-gold-400 uppercase">
             Publish Newsletter Issue
           </h2>
           <div>
-            <label className="block font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+            <label className="block font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
               Issue Label
             </label>
             <input
               required
               value={issueLabel}
               onChange={(e) => setIssueLabel(e.target.value)}
-              className="mt-1.5 h-10 w-full border border-white/20 bg-[#050916] px-3 text-sm text-white"
+              className="mt-1.5 h-10 w-full border border-ink-light/20 bg-night-800 px-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
             />
           </div>
           <div>
-            <label className="block font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+            <label className="block font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
               Title
             </label>
             <input
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="mt-1.5 h-10 w-full border border-white/20 bg-[#050916] px-3 text-sm text-white"
+              className="mt-1.5 h-10 w-full border border-ink-light/20 bg-night-800 px-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
             />
           </div>
           <div>
-            <label className="block font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+            <label className="block font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
               Excerpt
             </label>
             <textarea
@@ -1074,11 +1099,11 @@ function NewsletterPanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
               rows={2}
               value={excerpt}
               onChange={(e) => setExcerpt(e.target.value)}
-              className="mt-1.5 w-full border border-white/20 bg-[#050916] p-3 text-sm text-white"
+              className="mt-1.5 w-full border border-ink-light/20 bg-night-800 p-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
             />
           </div>
           <div>
-            <label className="block font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+            <label className="block font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
               Body Paragraphs
             </label>
             <textarea
@@ -1086,12 +1111,12 @@ function NewsletterPanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
               rows={5}
               value={bodyMarkdown}
               onChange={(e) => setBodyMarkdown(e.target.value)}
-              className="mt-1.5 w-full border border-white/20 bg-[#050916] p-3 text-sm text-white"
+              className="mt-1.5 w-full border border-ink-light/20 bg-night-800 p-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
             />
           </div>
           <button
             type="submit"
-            className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 bg-[#b69143] font-mono text-xs font-semibold tracking-[0.14em] text-[#00001c] uppercase hover:bg-[#dfc078]"
+            className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 bg-gold-500 font-mono text-xs font-semibold tracking-[0.14em] text-night-950 uppercase transition-colors hover:bg-gold-400"
           >
             <Plus size={14} weight="bold" />
             Publish Issue
@@ -1102,14 +1127,14 @@ function NewsletterPanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
           {issues.map((issue) => (
             <div
               key={issue.id}
-              className="flex items-start justify-between gap-4 border border-white/15 bg-[#0a1024] p-5"
+              className="flex items-start justify-between gap-4 border border-ink-light/12 bg-night-900 p-5"
             >
               <div>
-                <span className="font-mono text-[10px] tracking-[0.16em] text-[#dfc078] uppercase">
+                <span className="font-mono text-[10px] tracking-[0.16em] text-gold-400 uppercase">
                   {issue.issueLabel} · {issue.published ? "Published" : "Draft"}
                 </span>
-                <h3 className="mt-1 text-base font-semibold text-white">{issue.title}</h3>
-                <p className="mt-1 text-xs text-[#98a3b8]">{issue.excerpt}</p>
+                <h3 className="mt-1 text-base font-semibold text-ink-light">{issue.title}</h3>
+                <p className="mt-1 text-xs text-ink-light-muted">{issue.excerpt}</p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {issue.published && (
@@ -1117,7 +1142,7 @@ function NewsletterPanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
                     type="button"
                     disabled={sendingId === issue.id}
                     onClick={() => sendIssue(issue.id)}
-                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 border border-[#b69143]/60 bg-[#b69143]/15 px-3 font-mono text-[10px] font-semibold text-[#dfc078] uppercase hover:bg-[#b69143] hover:text-[#00001c] disabled:opacity-50"
+                    className="inline-flex h-8 cursor-pointer items-center gap-1.5 border border-gold-500/60 bg-gold-500/15 px-3 font-mono text-[10px] font-semibold text-gold-400 uppercase transition-colors hover:bg-gold-500 hover:text-night-950 disabled:opacity-50"
                   >
                     <PaperPlaneTilt size={12} weight="bold" />
                     {sendingId === issue.id ? "Sending..." : "Email Subscribers"}
@@ -1127,7 +1152,7 @@ function NewsletterPanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
                   type="button"
                   onClick={() => remove(issue.id)}
                   aria-label="Delete newsletter issue"
-                  className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center border border-rose-400/30 text-rose-300 hover:bg-rose-950/60"
+                  className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center border border-err-light/30 text-err-light hover:bg-err-light/10"
                 >
                   <Trash size={15} />
                 </button>
@@ -1141,7 +1166,7 @@ function NewsletterPanel({ flash }: { flash: (t: "ok" | "err", m: string) => voi
 }
 
 /* ============================================================================
- * 4. TEAM & FACULTY PANEL (Root Only) — Supports Object Storage Portrait Uploads
+ * 4. TEAM & FACULTY PANEL (Root Only) - Supports Object Storage Portrait Uploads
  * ============================================================================ */
 function TeamPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
   const [members, setMembers] = useState<TeamRow[]>([]);
@@ -1150,6 +1175,7 @@ function TeamPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
     Record<string, { committeeId: string; roleTitle: string; isFacultySpotlight: boolean }>
   >({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const [fullName, setFullName] = useState("");
   const [roleTitle, setRoleTitle] = useState("Member");
@@ -1288,6 +1314,7 @@ function TeamPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
 
   async function remove(id: string) {
     const res = await fetch(`/api/admin/team/${id}`, { method: "DELETE" });
+    setConfirmDeleteId(null);
     if (res.ok) {
       load();
       flash("ok", "Team member removed.");
@@ -1298,10 +1325,10 @@ function TeamPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
         {committees.map((c) => (
-          <div key={c.id} className="border border-white/15 bg-[#0a1024] p-3">
-            <p className="font-mono text-[10px] text-[#dfc078] uppercase">CAI | {c.code}</p>
-            <p className="mt-1 truncate text-xs font-semibold text-white">{c.name}</p>
-            <p className="mt-1 font-mono text-[11px] text-[#98a3b8]">
+          <div key={c.id} className="border border-ink-light/12 bg-night-900 p-3">
+            <p className="font-mono text-[10px] text-gold-400 uppercase">CAI | {c.code}</p>
+            <p className="mt-1 truncate text-xs font-semibold text-ink-light">{c.name}</p>
+            <p className="mt-1 font-mono text-[11px] text-ink-light-muted">
               {c.memberCount} assigned
             </p>
           </div>
@@ -1309,8 +1336,8 @@ function TeamPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        <form onSubmit={create} className="space-y-4 border border-white/15 bg-[#0a1024] p-6 lg:col-span-4">
-          <h2 className="font-mono text-xs font-semibold tracking-[0.16em] text-[#dfc078] uppercase">
+        <form onSubmit={create} className="space-y-4 border border-ink-light/12 bg-night-900 p-6 lg:col-span-4">
+          <h2 className="font-mono text-xs font-semibold tracking-[0.16em] text-gold-400 uppercase">
             Add Member or Faculty
           </h2>
           <input
@@ -1318,23 +1345,23 @@ function TeamPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
             placeholder="Full Name"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            className="h-10 w-full border border-white/20 bg-[#050916] px-3 text-sm text-white"
+            className="h-10 w-full border border-ink-light/20 bg-night-800 px-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
           />
           <input
             required
             placeholder="Role Title (e.g. Member, Committee Lead)"
             value={roleTitle}
             onChange={(e) => setRoleTitle(e.target.value)}
-            className="h-10 w-full border border-white/20 bg-[#050916] px-3 text-sm text-white"
+            className="h-10 w-full border border-ink-light/20 bg-night-800 px-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
           />
           <div>
-            <label className="block font-mono text-[10px] tracking-[0.14em] text-[#98a3b8] uppercase">
+            <label className="block font-mono text-[10px] tracking-[0.14em] text-ink-light-muted uppercase">
               Committee Assignment
             </label>
             <select
               value={selectedCommittee}
               onChange={(e) => setSelectedCommittee(e.target.value)}
-              className="mt-1.5 h-10 w-full border border-white/20 bg-[#050916] px-3 text-sm text-white"
+              className="mt-1.5 h-10 w-full border border-ink-light/20 bg-night-800 px-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
             >
               <option value="unassigned">Unassigned</option>
               <option value="faculty">Faculty</option>
@@ -1350,9 +1377,9 @@ function TeamPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
             placeholder="Short biography"
             value={bio}
             onChange={(e) => setBio(e.target.value)}
-            className="w-full border border-white/20 bg-[#050916] p-3 text-sm text-white"
+            className="w-full border border-ink-light/20 bg-night-800 p-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
           />
-          <label className="flex items-center gap-2 text-xs text-white/85">
+          <label className="flex items-center gap-2 text-xs text-ink-light/85">
             <input
               type="checkbox"
               checked={isFacultySpotlight}
@@ -1360,7 +1387,7 @@ function TeamPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
             />
             Feature in Homepage Faculty Spotlight
           </label>
-          <div className="space-y-2 text-xs text-[#98a3b8]">
+          <div className="space-y-2 text-xs text-ink-light-muted">
             <label className="block">
               Color Portrait (JPEG/PNG/WebP):
               <input
@@ -1382,7 +1409,7 @@ function TeamPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
           </div>
           <button
             type="submit"
-            className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 bg-[#b69143] font-mono text-xs font-semibold tracking-[0.14em] text-[#00001c] uppercase hover:bg-[#dfc078]"
+            className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 bg-gold-500 font-mono text-xs font-semibold tracking-[0.14em] text-night-950 uppercase transition-colors hover:bg-gold-400"
           >
             <Plus size={14} weight="bold" />
             Save Member
@@ -1399,12 +1426,12 @@ function TeamPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
             return (
               <div
                 key={m.id}
-                className="flex flex-col gap-3 border border-white/15 bg-[#0a1024] p-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 border border-ink-light/12 bg-night-900 p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <p className="text-sm font-semibold text-white">{m.fullName}</p>
-                    <span className="font-mono text-[10px] text-[#dfc078] uppercase">
+                    <p className="text-sm font-semibold text-ink-light">{m.fullName}</p>
+                    <span className="font-mono text-[10px] text-gold-400 uppercase">
                       {m.department}
                     </span>
                   </div>
@@ -1418,7 +1445,7 @@ function TeamPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
                           [m.id]: { ...draft, committeeId: e.target.value },
                         }))
                       }
-                      className="h-9 border border-white/20 bg-[#050916] px-2.5 text-xs text-white"
+                      className="h-9 border border-ink-light/20 bg-night-800 px-2.5 text-xs text-ink-light focus:border-gold-500 focus:outline-none"
                     >
                       <option value="unassigned">Unassigned</option>
                       <option value="faculty">Faculty</option>
@@ -1437,9 +1464,9 @@ function TeamPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
                           [m.id]: { ...draft, roleTitle: e.target.value },
                         }))
                       }
-                      className="h-9 w-44 border border-white/20 bg-[#050916] px-2.5 text-xs text-white"
+                      className="h-9 w-full border border-ink-light/20 bg-night-800 px-2.5 text-xs text-ink-light focus:border-gold-500 focus:outline-none sm:w-56 lg:w-64"
                     />
-                    <label className="flex items-center gap-1.5 text-[11px] text-[#98a3b8]">
+                    <label className="flex items-center gap-1.5 text-[11px] text-ink-light-muted">
                       <input
                         type="checkbox"
                         checked={draft.isFacultySpotlight}
@@ -1459,19 +1486,38 @@ function TeamPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void }) {
                     type="button"
                     disabled={savingId === m.id}
                     onClick={() => saveAssignment(m)}
-                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 border border-[#b69143]/60 bg-[#b69143]/15 px-3 font-mono text-[11px] font-semibold text-[#dfc078] uppercase hover:bg-[#b69143] hover:text-[#00001c] disabled:opacity-50"
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 border border-gold-500/60 bg-gold-500/15 px-3 font-mono text-[11px] font-semibold text-gold-400 uppercase transition-colors hover:bg-gold-500 hover:text-night-950 disabled:opacity-50"
                   >
                     <Check size={13} weight="bold" />
                     {savingId === m.id ? "Saving..." : "Save"}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => remove(m.id)}
-                    aria-label="Remove member"
-                    className="inline-flex h-9 w-9 cursor-pointer items-center justify-center border border-rose-400/30 text-rose-300 hover:bg-rose-950/60"
-                  >
-                    <Trash size={15} />
-                  </button>
+                  {confirmDeleteId === m.id ? (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => remove(m.id)}
+                        className="inline-flex h-9 cursor-pointer items-center border border-err-light/60 bg-err-light/15 px-2.5 font-mono text-[10px] font-semibold text-err-light uppercase hover:bg-err-light/25"
+                      >
+                        Confirm?
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        className="inline-flex h-9 cursor-pointer items-center border border-ink-light/20 px-2.5 font-mono text-[10px] text-ink-light-muted uppercase hover:border-ink-light/40"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(m.id)}
+                      aria-label="Remove member"
+                      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center border border-err-light/30 text-err-light hover:bg-err-light/10"
+                    >
+                      <Trash size={15} />
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -1490,6 +1536,7 @@ function PhotosPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void })
   const [caption, setCaption] = useState("");
   const [tag, setTag] = useState("Session");
   const [file, setFile] = useState<File | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/admin/photos");
@@ -1533,6 +1580,7 @@ function PhotosPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void })
 
   async function remove(id: string) {
     const res = await fetch(`/api/admin/photos/${id}`, { method: "DELETE" });
+    setConfirmDeleteId(null);
     if (res.ok) {
       load();
       flash("ok", "Photograph removed.");
@@ -1543,10 +1591,10 @@ function PhotosPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void })
     <div className="space-y-8">
       <form
         onSubmit={upload}
-        className="grid grid-cols-1 gap-4 border border-white/15 bg-[#0a1024] p-6 sm:grid-cols-12"
+        className="grid grid-cols-1 gap-4 border border-ink-light/12 bg-night-900 p-6 sm:grid-cols-12"
       >
         <div className="sm:col-span-4">
-          <label className="block font-mono text-[10px] text-[#98a3b8] uppercase">
+          <label className="block font-mono text-[10px] text-ink-light-muted uppercase">
             Photograph (JPEG/PNG/WebP)
           </label>
           <input
@@ -1554,25 +1602,25 @@ function PhotosPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void })
             required
             accept="image/jpeg,image/png,image/webp"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            className="mt-1.5 block w-full text-xs text-white"
+            className="mt-1.5 block w-full text-xs text-ink-light"
           />
         </div>
         <div className="sm:col-span-4">
-          <label className="block font-mono text-[10px] text-[#98a3b8] uppercase">Caption</label>
+          <label className="block font-mono text-[10px] text-ink-light-muted uppercase">Caption</label>
           <input
             required
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
             placeholder="Describe the session moment"
-            className="mt-1.5 h-10 w-full border border-white/20 bg-[#050916] px-3 text-sm text-white"
+            className="mt-1.5 h-10 w-full border border-ink-light/20 bg-night-800 px-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
           />
         </div>
         <div className="sm:col-span-2">
-          <label className="block font-mono text-[10px] text-[#98a3b8] uppercase">Tag</label>
+          <label className="block font-mono text-[10px] text-ink-light-muted uppercase">Tag</label>
           <select
             value={tag}
             onChange={(e) => setTag(e.target.value)}
-            className="mt-1.5 h-10 w-full border border-white/20 bg-[#050916] px-2 text-sm text-white"
+            className="mt-1.5 h-10 w-full border border-ink-light/20 bg-night-800 px-2 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
           >
             <option>Session</option>
             <option>Stage</option>
@@ -1585,7 +1633,7 @@ function PhotosPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void })
         <div className="flex items-end sm:col-span-2">
           <button
             type="submit"
-            className="h-10 w-full cursor-pointer bg-[#b69143] font-mono text-xs font-semibold tracking-[0.14em] text-[#00001c] uppercase hover:bg-[#dfc078]"
+            className="h-10 w-full cursor-pointer bg-gold-500 font-mono text-xs font-semibold tracking-[0.14em] text-night-950 uppercase transition-colors hover:bg-gold-400"
           >
             Upload
           </button>
@@ -1596,22 +1644,41 @@ function PhotosPanel({ flash }: { flash: (t: "ok" | "err", m: string) => void })
         {photos.map((p) => {
           const src = p.objectId ? `/api/media/${p.objectId}` : p.staticPath || "";
           return (
-            <div key={p.id} className="border border-white/15 bg-[#0a1024] p-2.5">
+            <div key={p.id} className="border border-ink-light/12 bg-night-900 p-2.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={src} alt={p.caption} className="aspect-[4/3] w-full object-cover" />
               <div className="mt-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="font-mono text-[10px] text-[#dfc078] uppercase">{p.tag}</span>
-                  <p className="truncate text-xs text-white/85">{p.caption}</p>
+                  <span className="font-mono text-[10px] text-gold-400 uppercase">{p.tag}</span>
+                  <p className="truncate text-xs text-ink-light/85">{p.caption}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => remove(p.id)}
-                  aria-label="Delete photo"
-                  className="text-rose-300 hover:text-rose-200"
-                >
-                  <Trash size={14} />
-                </button>
+                {confirmDeleteId === p.id ? (
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => remove(p.id)}
+                      className="cursor-pointer border border-err-light/60 bg-err-light/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-err-light uppercase hover:bg-err-light/25"
+                    >
+                      Confirm?
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(null)}
+                      className="cursor-pointer border border-ink-light/20 px-1.5 py-0.5 font-mono text-[10px] text-ink-light-muted uppercase hover:border-ink-light/40"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteId(p.id)}
+                    aria-label="Delete photo"
+                    className="shrink-0 cursor-pointer text-err-light hover:text-err-light/80"
+                  >
+                    <Trash size={14} />
+                  </button>
+                )}
               </div>
             </div>
           );
@@ -1699,12 +1766,12 @@ function RegistrationsPanel({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border border-white/15 bg-[#0a1024] p-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 border border-ink-light/12 bg-night-900 p-5">
         <div>
-          <p className="font-mono text-[10px] tracking-[0.16em] text-[#dfc078] uppercase">
+          <p className="font-mono text-[10px] tracking-[0.16em] text-gold-400 uppercase">
             Member Applications ({rows.length})
           </p>
-          <p className="mt-1 text-xs text-[#98a3b8]">
+          <p className="mt-1 text-xs text-ink-light-muted">
             Confirmation sender: {mailer?.senderEmail || "ai.lavasa@christuniversity.in"} (
             {mailer?.configured ? "SMTP Connected" : "Queued until SMTP_PASS is set in .env"})
           </p>
@@ -1712,7 +1779,7 @@ function RegistrationsPanel({
         <a
           href="/api/admin/registrations?format=csv"
           download="cai-lavasa-registrations.csv"
-          className="inline-flex items-center gap-2 border border-white/25 px-4 py-2 font-mono text-xs uppercase hover:border-[#b69143] hover:text-[#dfc078]"
+          className="inline-flex items-center gap-2 border border-ink-light/25 px-4 py-2 font-mono text-xs uppercase transition-colors hover:border-gold-500 hover:text-gold-400"
         >
           <DownloadSimple size={15} weight="bold" />
           Export Registrations CSV
@@ -1727,8 +1794,8 @@ function RegistrationsPanel({
             onClick={() => setFilter(s)}
             className={`cursor-pointer border px-3.5 py-1.5 font-mono text-[11px] uppercase ${
               filter === s
-                ? "border-[#b69143] bg-[#b69143] text-[#00001c]"
-                : "border-white/15 bg-[#0a1024] text-white/80 hover:border-white/35"
+                ? "border-gold-500 bg-gold-500 text-night-950"
+                : "border-ink-light/12 bg-night-900 text-ink-light/80 hover:border-ink-light/30"
             }`}
           >
             {s}
@@ -1737,7 +1804,7 @@ function RegistrationsPanel({
       </div>
 
       {visible.length === 0 ? (
-        <div className="border border-white/15 bg-[#0a1024] p-8 text-center text-sm text-[#98a3b8]">
+        <div className="border border-ink-light/12 bg-night-900 p-8 text-center text-sm text-ink-light-muted">
           No member registrations in this view yet.
         </div>
       ) : (
@@ -1745,27 +1812,27 @@ function RegistrationsPanel({
           {visible.map((r) => (
             <div
               key={r.id}
-              className="flex flex-col justify-between gap-4 border border-white/15 bg-[#0a1024] p-5 lg:flex-row lg:items-center"
+              className="flex flex-col justify-between gap-4 border border-ink-light/12 bg-night-900 p-5 lg:flex-row lg:items-center"
             >
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="font-mono text-xs font-semibold text-[#dfc078]">
+                  <span className="font-mono text-xs font-semibold text-gold-400">
                     {r.referenceCode}
                   </span>
-                  <span className="text-sm font-semibold text-white">{r.fullName}</span>
-                  <span className="font-mono text-[11px] text-[#98a3b8]">
+                  <span className="text-sm font-semibold text-ink-light">{r.fullName}</span>
+                  <span className="font-mono text-[11px] text-ink-light-muted">
                     {r.registerNumber} · {r.program} · {r.yearOfStudy}
                   </span>
                 </div>
-                <p className="text-xs text-[#98a3b8]">
+                <p className="text-xs text-ink-light-muted">
                   {r.email} · Preferred:{" "}
-                  <span className="text-white">
+                  <span className="text-ink-light">
                     {r.committeeCode ? `${r.committeeCode} - ${r.committeeName}` : "Open to any"}
                   </span>{" "}
                   · Email: {r.confirmationEmailStatus}
                 </p>
                 {r.answers?.interests && (
-                  <p className="text-xs text-white/75">{r.answers.interests}</p>
+                  <p className="text-xs text-ink-light/75">{r.answers.interests}</p>
                 )}
               </div>
 
@@ -1777,7 +1844,7 @@ function RegistrationsPanel({
                   onChange={(e) =>
                     updateRegistration(r.id, e.target.value as RegistrationRow["status"], false)
                   }
-                  className="h-9 border border-white/20 bg-[#050916] px-2.5 text-xs text-white"
+                  className="h-9 border border-ink-light/20 bg-night-800 px-2.5 text-xs text-ink-light focus:border-gold-500 focus:outline-none"
                 >
                   <option value="pending">Pending</option>
                   <option value="approved">Approved</option>
@@ -1789,7 +1856,7 @@ function RegistrationsPanel({
                     type="button"
                     disabled={busyId === r.id}
                     onClick={() => updateRegistration(r.id, "approved", true)}
-                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 border border-[#b69143]/60 bg-[#b69143]/15 px-3 font-mono text-[11px] font-semibold text-[#dfc078] uppercase hover:bg-[#b69143] hover:text-[#00001c] disabled:opacity-50"
+                    className="inline-flex h-9 cursor-pointer items-center gap-1.5 border border-gold-500/60 bg-gold-500/15 px-3 font-mono text-[11px] font-semibold text-gold-400 uppercase transition-colors hover:bg-gold-500 hover:text-night-950 disabled:opacity-50"
                   >
                     <Check size={13} weight="bold" />
                     Approve & Add to Team
@@ -1800,7 +1867,7 @@ function RegistrationsPanel({
                     type="button"
                     onClick={() => remove(r.id)}
                     aria-label={`Delete registration ${r.fullName}`}
-                    className="inline-flex h-9 w-9 cursor-pointer items-center justify-center border border-rose-400/30 text-rose-300 hover:bg-rose-950/60"
+                    className="inline-flex h-9 w-9 cursor-pointer items-center justify-center border border-err-light/30 text-err-light hover:bg-err-light/10"
                   >
                     <Trash size={15} />
                   </button>
@@ -1853,9 +1920,9 @@ function SecurityPanel({
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
       <form
         onSubmit={rotatePassword}
-        className="space-y-4 border border-white/15 bg-[#0a1024] p-6 lg:col-span-5"
+        className="space-y-4 border border-ink-light/12 bg-night-900 p-6 lg:col-span-5"
       >
-        <h2 className="flex items-center gap-2 font-mono text-xs font-semibold tracking-[0.16em] text-[#dfc078] uppercase">
+        <h2 className="flex items-center gap-2 font-mono text-xs font-semibold tracking-[0.16em] text-gold-400 uppercase">
           <Key size={15} weight="bold" />
           Rotate Account Password
         </h2>
@@ -1865,7 +1932,7 @@ function SecurityPanel({
           placeholder="Current password"
           value={currentPassword}
           onChange={(e) => setCurrentPassword(e.target.value)}
-          className="h-10 w-full border border-white/20 bg-[#050916] px-3 text-sm text-white"
+          className="h-10 w-full border border-ink-light/20 bg-night-800 px-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
         />
         <input
           type="password"
@@ -1874,40 +1941,40 @@ function SecurityPanel({
           placeholder="New password (min 10 characters)"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
-          className="h-10 w-full border border-white/20 bg-[#050916] px-3 text-sm text-white"
+          className="h-10 w-full border border-ink-light/20 bg-night-800 px-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
         />
         <button
           type="submit"
-          className="h-10 w-full cursor-pointer bg-[#b69143] font-mono text-xs font-semibold tracking-[0.14em] text-[#00001c] uppercase hover:bg-[#dfc078]"
+          className="h-10 w-full cursor-pointer bg-gold-500 font-mono text-xs font-semibold tracking-[0.14em] text-night-950 uppercase transition-colors hover:bg-gold-400"
         >
           Update Password
         </button>
       </form>
 
       {isRoot && (
-        <div className="border border-white/15 bg-[#0a1024] lg:col-span-7">
-          <div className="border-b border-white/12 px-5 py-3.5">
-            <h3 className="font-mono text-xs font-semibold tracking-[0.16em] text-[#dfc078] uppercase">
+        <div className="border border-ink-light/12 bg-night-900 lg:col-span-7">
+          <div className="border-b border-ink-light/12 px-5 py-3.5">
+            <h3 className="font-mono text-xs font-semibold tracking-[0.16em] text-gold-400 uppercase">
               Immutable Security Audit Log (Latest 100)
             </h3>
           </div>
-          <div className="max-h-[420px] overflow-y-auto">
+          <div className="max-h-[420px] overflow-x-auto overflow-y-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-white/10 font-mono text-[10px] text-[#98a3b8] uppercase">
+              <thead className="border-b border-ink-light/10 font-mono text-[10px] text-ink-light-muted uppercase">
                 <tr>
-                  <th className="px-4 py-2.5">Action</th>
-                  <th className="px-4 py-2.5">Role</th>
-                  <th className="px-4 py-2.5">Entity</th>
-                  <th className="px-4 py-2.5">Time</th>
+                  <th className="px-4 py-2.5 whitespace-nowrap">Action</th>
+                  <th className="px-4 py-2.5 whitespace-nowrap">Role</th>
+                  <th className="px-4 py-2.5 whitespace-nowrap">Entity</th>
+                  <th className="px-4 py-2.5 whitespace-nowrap">Time</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/8 font-mono">
+              <tbody className="divide-y divide-ink-light/10 font-mono">
                 {logs.map((l) => (
                   <tr key={l.id}>
-                    <td className="px-4 py-2.5 text-white">{l.action}</td>
-                    <td className="px-4 py-2.5 text-[#dfc078]">{l.actorRole || "anon"}</td>
-                    <td className="px-4 py-2.5 text-[#98a3b8]">{l.entityType}</td>
-                    <td className="px-4 py-2.5 text-[#98a3b8]">
+                    <td className="px-4 py-2.5 whitespace-nowrap text-ink-light">{l.action}</td>
+                    <td className="px-4 py-2.5 whitespace-nowrap text-gold-400">{l.actorRole || "anon"}</td>
+                    <td className="px-4 py-2.5 whitespace-nowrap text-ink-light-muted">{l.entityType}</td>
+                    <td className="px-4 py-2.5 whitespace-nowrap text-ink-light-muted">
                       {new Date(l.createdAt).toLocaleString("en-IN")}
                     </td>
                   </tr>

@@ -28,12 +28,12 @@ export default async function TeamPage({
         <div>
           <Link
             href="/"
-            className="inline-flex items-center gap-2 font-mono text-xs text-ink-dark-muted hover:text-ink-dark"
+            className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-dark-muted hover:text-cobalt-500"
           >
             <ArrowLeft size={14} weight="bold" />
             Back to home
           </Link>
-          <h1 className="mt-4 text-4xl font-bold leading-[1.04] tracking-tight text-ink-dark sm:text-6xl">
+          <h1 className="mt-4 text-4xl font-bold leading-[1.06] tracking-tight text-ink-dark sm:text-5xl">
             People and committee directory
           </h1>
           <p className="mt-3 max-w-[60ch] text-base leading-relaxed text-ink-dark-muted">
@@ -45,6 +45,7 @@ export default async function TeamPage({
         <div className="mt-10">
           <CadillacTeamGrid
             members={members}
+            committees={committees}
             showFilters
             initialFilter={committee || "All"}
           />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion, useScroll, useSpring, useTransform, useVelocity } from "motion/react";
 import { ArrowLeft, ArrowRight } from "@phosphor-icons/react";
@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/Button";
 import { MemberPortrait } from "@/components/ui/MemberPortrait";
 import { EASE_OUT } from "@/lib/intro-phase";
 
+const emptySubscribe = () => () => {};
+
 /**
  * Cadillac Formula 1 Team-inspired Horizontal Gallery with smooth native scroll-snap + arrow controls:
  * - Zero scroll-hijack pin trapping; live horizontal progress bar + subtle velocity skew tilt
@@ -22,21 +24,26 @@ import { EASE_OUT } from "@/lib/intro-phase";
 export function TeamPreviewSection({ members }: { members: TeamCardMember[] }) {
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const reduced = useReducedMotion();
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+  const isReduced = mounted && Boolean(reduced);
+
   const previewMembers = members.filter((m) => m.department !== "Faculty").slice(0, 8);
 
   const { scrollXProgress } = useScroll({ container: scrollerRef });
   const smoothX = useSpring(scrollXProgress, { stiffness: 180, damping: 28 });
   const scrollVelocity = useVelocity(scrollXProgress);
   const smoothVelocity = useSpring(scrollVelocity, { stiffness: 260, damping: 30 });
-  const skewX = useTransform(smoothVelocity, [-1.5, 0, 1.5], reduced ? [0, 0, 0] : [2.4, 0, -2.4]);
+  const skewX = useTransform(smoothVelocity, [-1.5, 0, 1.5], isReduced ? [0, 0, 0] : [2.4, 0, -2.4]);
 
   const scrollTrack = (dir: -1 | 1) => {
     const el = scrollerRef.current;
     if (!el) return;
-    el.scrollBy({ left: dir * 360, behavior: "smooth" });
+    el.scrollBy({ left: dir * 360, behavior: isReduced ? "auto" : "smooth" });
   };
-
-  const verticalAligns = ["self-end", "self-start", "self-center", "self-end"];
 
   return (
     <section
@@ -93,14 +100,13 @@ export function TeamPreviewSection({ members }: { members: TeamCardMember[] }) {
           {previewMembers.map((member, idx) => (
             <motion.div
               key={member.id}
-              initial={reduced ? false : { opacity: 0, y: 28 }}
+              initial={isReduced ? false : { opacity: 0, y: 28 }}
+              animate={isReduced ? { opacity: 1, y: 0 } : undefined}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.2 }}
               transition={{ duration: 0.65, delay: Math.min(idx, 4) * 0.07, ease: EASE_OUT }}
-              style={{ skewX }}
-              className={`flex h-[400px] shrink-0 snap-start items-center ${
-                verticalAligns[idx % verticalAligns.length]
-              }`}
+              style={isReduced ? undefined : { skewX }}
+              className="flex h-[372px] shrink-0 snap-start items-center"
             >
               <Link
                 href="/team"
@@ -126,7 +132,11 @@ export function TeamPreviewSection({ members }: { members: TeamCardMember[] }) {
                 <div className="absolute inset-x-0 bottom-0 z-20 flex items-end justify-between gap-3 p-4 text-ink-light">
                   <div className="min-w-0">
                     <p className="font-mono text-xs text-gold-400">
-                      {member.committeeCode ? `CAI | ${member.committeeCode}` : member.roleTitle}
+                      {member.committeeCode
+                        ? `CAI | ${member.committeeCode}`
+                        : member.department === "Faculty"
+                          ? "Faculty Mentor"
+                          : "Student Member"}
                     </p>
                     <h3 className="mt-1 truncate text-base font-bold leading-snug text-ink-light">
                       {member.fullName}
@@ -140,7 +150,7 @@ export function TeamPreviewSection({ members }: { members: TeamCardMember[] }) {
         </div>
 
         {/* Live horizontal progress indicator on desktop */}
-        {!reduced && previewMembers.length > 0 && (
+        {mounted && !isReduced && previewMembers.length > 0 && (
           <div className="mt-4 hidden h-[2px] w-full overflow-hidden bg-ink-dark/12 lg:block">
             <motion.div
               style={{ scaleX: smoothX }}

@@ -37,17 +37,17 @@ export function AdminLoginForm({ showDevHint }: { showDevHint: boolean }) {
   }
 
   return (
-    <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#00001c] px-4 py-12 text-white">
-      <div className="w-full max-w-md border border-white/15 bg-[#070c1b] p-8 shadow-2xl">
+    <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-night-950 px-4 py-12 text-ink-light">
+      <div className="w-full max-w-md border border-ink-light/15 bg-night-900 p-8 shadow-2xl">
         <div className="flex items-center justify-between">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 font-mono text-[11px] tracking-[0.16em] text-[#98a3b8] uppercase hover:text-white"
+            className="inline-flex items-center gap-1.5 font-mono text-[11px] tracking-[0.16em] text-ink-light-muted uppercase hover:text-ink-light"
           >
             <ArrowLeft size={14} weight="bold" />
             Public Site
           </Link>
-          <span className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.16em] text-[#dfc078] uppercase">
+          <span className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.16em] text-gold-400 uppercase">
             <ShieldCheck size={14} weight="fill" />
             RBAC Protected
           </span>
@@ -60,7 +60,7 @@ export function AdminLoginForm({ showDevHint }: { showDevHint: boolean }) {
             <h1 className="font-display text-3xl font-bold tracking-tight uppercase">
               CAI Admin Sign In
             </h1>
-            <p className="font-mono text-[11px] tracking-[0.14em] text-[#98a3b8] uppercase">
+            <p className="font-mono text-[11px] tracking-[0.14em] text-ink-light-muted uppercase">
               CHRIST University · Pune Lavasa
             </p>
           </div>
@@ -70,7 +70,7 @@ export function AdminLoginForm({ showDevHint }: { showDevHint: boolean }) {
           <div>
             <label
               htmlFor="admin-username"
-              className="block font-mono text-[11px] tracking-[0.16em] text-[#dfc078] uppercase"
+              className="block font-mono text-[11px] tracking-[0.16em] text-gold-400 uppercase"
             >
               Account Username
             </label>
@@ -82,14 +82,14 @@ export function AdminLoginForm({ showDevHint }: { showDevHint: boolean }) {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="root, documentation, or newsletter"
-              className="mt-2 h-11 w-full border border-white/25 bg-[#0c1328] px-3.5 text-sm text-white placeholder:text-white/40 focus:border-[#b69143] focus:outline-none"
+              className="mt-2 h-11 w-full border border-ink-light/20 bg-night-800 px-3.5 text-sm text-ink-light placeholder:text-ink-light-muted/60 focus:border-gold-500 focus:outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="admin-password"
-              className="block font-mono text-[11px] tracking-[0.16em] text-[#dfc078] uppercase"
+              className="block font-mono text-[11px] tracking-[0.16em] text-gold-400 uppercase"
             >
               Password
             </label>
@@ -100,14 +100,14 @@ export function AdminLoginForm({ showDevHint }: { showDevHint: boolean }) {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-2 h-11 w-full border border-white/25 bg-[#0c1328] px-3.5 text-sm text-white placeholder:text-white/40 focus:border-[#b69143] focus:outline-none"
+              className="mt-2 h-11 w-full border border-ink-light/20 bg-night-800 px-3.5 text-sm text-ink-light placeholder:text-ink-light-muted/60 focus:border-gold-500 focus:outline-none"
             />
           </div>
 
           {error && (
             <div
               role="alert"
-              className="border border-rose-400/40 bg-rose-950/50 px-3.5 py-2.5 text-xs text-rose-200"
+              className="border border-err-light/40 bg-err-light/10 px-3.5 py-2.5 text-xs text-err-light"
             >
               {error}
             </div>
@@ -116,7 +116,7 @@ export function AdminLoginForm({ showDevHint }: { showDevHint: boolean }) {
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 bg-[#b69143] font-mono text-xs font-semibold tracking-[0.16em] text-[#00001c] uppercase transition-colors hover:bg-[#dfc078] disabled:opacity-60"
+            className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 bg-gold-500 font-mono text-xs font-semibold tracking-[0.16em] text-night-950 uppercase transition-colors hover:bg-gold-400 disabled:opacity-60"
           >
             <LockSimple size={15} weight="bold" />
             {loading ? "Authenticating..." : "Sign In"}
@@ -124,8 +124,8 @@ export function AdminLoginForm({ showDevHint }: { showDevHint: boolean }) {
         </form>
 
         {showDevHint && (
-          <div className="mt-6 border border-white/10 bg-[#0b1124] p-3.5 font-mono text-[11px] leading-relaxed text-[#98a3b8]">
-            <p className="text-[#dfc078] uppercase">Local Development Accounts</p>
+          <div className="mt-6 border border-ink-light/15 bg-night-800 p-3.5 font-mono text-[11px] leading-relaxed text-ink-light-muted">
+            <p className="text-gold-400 uppercase">Local Development Accounts</p>
             <p className="mt-1">root · adminpassword</p>
             <p>documentation · adminpassword</p>
             <p>newsletter · adminpassword</p>

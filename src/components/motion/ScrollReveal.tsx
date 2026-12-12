@@ -1,14 +1,17 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { EASE_OUT } from "@/lib/intro-phase";
+
+const emptySubscribe = () => () => {};
 
 interface ScrollRevealProps {
   children: ReactNode;
   variant?: "rise" | "clip-up";
   delay?: number;
   className?: string;
+  immediate?: boolean;
 }
 
 export function ScrollReveal({
@@ -16,10 +19,18 @@ export function ScrollReveal({
   variant = "rise",
   delay = 0,
   className = "",
+  immediate = false,
 }: ScrollRevealProps) {
   const reduced = useReducedMotion();
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
-  if (reduced) {
+  const isReduced = mounted && Boolean(reduced);
+
+  if (immediate || isReduced) {
     return <div className={className}>{children}</div>;
   }
 

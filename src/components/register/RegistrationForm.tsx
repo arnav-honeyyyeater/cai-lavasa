@@ -22,6 +22,10 @@ const YEAR_OPTIONS = [
   "Doctoral / Research Scholar",
 ];
 
+type FieldErrorKey = "fullName" | "email" | "registerNumber" | "program";
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export function RegistrationForm({ committees }: { committees: CommitteeOption[] }) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -34,16 +38,55 @@ export function RegistrationForm({ committees }: { committees: CommitteeOption[]
 
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<FieldErrorKey, string>>>({});
   const [result, setResult] = useState<{
     referenceCode: string;
     confirmationEmailStatus: string;
     message: string;
   } | null>(null);
 
+  function clearFieldError(field: FieldErrorKey) {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setStatus("submitting");
     setErrorMsg("");
+
+    const nextErrors: Partial<Record<FieldErrorKey, string>> = {};
+    if (fullName.trim().length < 2) {
+      nextErrors.fullName = "Enter your full name.";
+    }
+    if (!EMAIL_PATTERN.test(email.trim())) {
+      nextErrors.email = "Enter a valid email address.";
+    }
+    if (registerNumber.trim().length < 3) {
+      nextErrors.registerNumber = "Enter your university register number.";
+    }
+    if (program.trim().length < 2) {
+      nextErrors.program = "Enter your programme or department.";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      setStatus("error");
+      setErrorMsg(
+        nextErrors.fullName ||
+          nextErrors.email ||
+          nextErrors.registerNumber ||
+          nextErrors.program ||
+          "Please review the highlighted fields."
+      );
+      return;
+    }
+
+    setFieldErrors({});
+    setStatus("submitting");
 
     try {
       const res = await fetch("/api/register", {
@@ -138,10 +181,22 @@ export function RegistrationForm({ committees }: { committees: CommitteeOption[]
             type="text"
             required
             value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
+            onChange={(e) => {
+              setFullName(e.target.value);
+              clearFieldError("fullName");
+            }}
+            aria-invalid={fieldErrors.fullName ? "true" : undefined}
+            aria-describedby={fieldErrors.fullName ? "reg-name-error" : undefined}
             placeholder="Your full name"
-            className="mt-2 h-11 w-full rounded-[2px] border border-ink-dark/25 bg-day-50 px-3.5 text-sm text-ink-dark placeholder:text-ink-dark-muted/70 focus:border-cobalt-500 focus:outline-none"
+            className={`mt-2 h-11 w-full rounded-[2px] border bg-day-50 px-3.5 text-sm text-ink-dark placeholder:text-ink-dark-muted/70 focus:border-cobalt-500 focus:outline-none ${
+              fieldErrors.fullName ? "border-err-dark" : "border-ink-dark/25"
+            }`}
           />
+          {fieldErrors.fullName && (
+            <p id="reg-name-error" className="mt-1 text-xs text-err-dark">
+              {fieldErrors.fullName}
+            </p>
+          )}
         </div>
 
         <div>
@@ -153,10 +208,22 @@ export function RegistrationForm({ committees }: { committees: CommitteeOption[]
             type="email"
             required
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              clearFieldError("email");
+            }}
+            aria-invalid={fieldErrors.email ? "true" : undefined}
+            aria-describedby={fieldErrors.email ? "reg-email-error" : undefined}
             placeholder="name@christuniversity.in"
-            className="mt-2 h-11 w-full rounded-[2px] border border-ink-dark/25 bg-day-50 px-3.5 text-sm text-ink-dark placeholder:text-ink-dark-muted/70 focus:border-cobalt-500 focus:outline-none"
+            className={`mt-2 h-11 w-full rounded-[2px] border bg-day-50 px-3.5 text-sm text-ink-dark placeholder:text-ink-dark-muted/70 focus:border-cobalt-500 focus:outline-none ${
+              fieldErrors.email ? "border-err-dark" : "border-ink-dark/25"
+            }`}
           />
+          {fieldErrors.email && (
+            <p id="reg-email-error" className="mt-1 text-xs text-err-dark">
+              {fieldErrors.email}
+            </p>
+          )}
         </div>
       </div>
 
@@ -170,10 +237,22 @@ export function RegistrationForm({ committees }: { committees: CommitteeOption[]
             type="text"
             required
             value={registerNumber}
-            onChange={(e) => setRegisterNumber(e.target.value)}
+            onChange={(e) => {
+              setRegisterNumber(e.target.value);
+              clearFieldError("registerNumber");
+            }}
+            aria-invalid={fieldErrors.registerNumber ? "true" : undefined}
+            aria-describedby={fieldErrors.registerNumber ? "reg-num-error" : undefined}
             placeholder="e.g. 24112001"
-            className="mt-2 h-11 w-full rounded-[2px] border border-ink-dark/25 bg-day-50 px-3.5 text-sm text-ink-dark placeholder:text-ink-dark-muted/70 focus:border-cobalt-500 focus:outline-none"
+            className={`mt-2 h-11 w-full rounded-[2px] border bg-day-50 px-3.5 text-sm text-ink-dark placeholder:text-ink-dark-muted/70 focus:border-cobalt-500 focus:outline-none ${
+              fieldErrors.registerNumber ? "border-err-dark" : "border-ink-dark/25"
+            }`}
           />
+          {fieldErrors.registerNumber && (
+            <p id="reg-num-error" className="mt-1 text-xs text-err-dark">
+              {fieldErrors.registerNumber}
+            </p>
+          )}
         </div>
 
         <div>
@@ -185,10 +264,22 @@ export function RegistrationForm({ committees }: { committees: CommitteeOption[]
             type="text"
             required
             value={program}
-            onChange={(e) => setProgram(e.target.value)}
+            onChange={(e) => {
+              setProgram(e.target.value);
+              clearFieldError("program");
+            }}
+            aria-invalid={fieldErrors.program ? "true" : undefined}
+            aria-describedby={fieldErrors.program ? "reg-prog-error" : undefined}
             placeholder="e.g. BCA, B.Tech, Law, BBA"
-            className="mt-2 h-11 w-full rounded-[2px] border border-ink-dark/25 bg-day-50 px-3.5 text-sm text-ink-dark placeholder:text-ink-dark-muted/70 focus:border-cobalt-500 focus:outline-none"
+            className={`mt-2 h-11 w-full rounded-[2px] border bg-day-50 px-3.5 text-sm text-ink-dark placeholder:text-ink-dark-muted/70 focus:border-cobalt-500 focus:outline-none ${
+              fieldErrors.program ? "border-err-dark" : "border-ink-dark/25"
+            }`}
           />
+          {fieldErrors.program && (
+            <p id="reg-prog-error" className="mt-1 text-xs text-err-dark">
+              {fieldErrors.program}
+            </p>
+          )}
         </div>
 
         <div>

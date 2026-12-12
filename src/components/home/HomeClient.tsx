@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { EclipsePreloader } from "@/components/home/EclipsePreloader";
@@ -55,6 +55,14 @@ export function HomeClient({
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
     window.dispatchEvent(new Event("cai-scroll-top"));
   }, []);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("replay") === "1") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      handleReplay();
+      window.history.replaceState(null, "", "/");
+    }
+  }, [handleReplay]);
 
   return (
     <>

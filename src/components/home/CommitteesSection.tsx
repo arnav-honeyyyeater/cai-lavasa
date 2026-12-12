@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowUpRight } from "@phosphor-icons/react";
@@ -38,8 +39,18 @@ const SURFACE_CLASSES = {
   tinted: "bg-day-100 text-ink-dark border-ink-dark/12 hover:border-night-950",
 };
 
+const emptySubscribe = () => () => {};
+
 export function CommitteesSection({ committees }: { committees: PublicCommittee[] }) {
   const reduced = useReducedMotion();
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  const isReduced = mounted && Boolean(reduced);
+
   // Put featured R&D (NPU) and Media (T2I) first to match the 5+4+3 asymmetric bento rhythm
   const orderPriority = ["NPU", "T2I", "AGI", "NLG", "FIN", "RAG", "EVT"];
   const ordered = [...committees].sort((a, b) => {
@@ -77,10 +88,15 @@ export function CommitteesSection({ committees }: { committees: PublicCommittee[
           return (
             <motion.div
               key={committee.id}
-              initial={reduced ? false : { opacity: 0, y: 36 }}
-              whileInView={{ opacity: 1, y: 0 }}
+              initial={isReduced ? false : { opacity: 0, y: 36 }}
+              animate={isReduced ? { opacity: 1, y: 0 } : undefined}
+              whileInView={isReduced ? undefined : { opacity: 1, y: 0 }}
               viewport={{ once: true, amount: 0.14 }}
-              transition={{ duration: 0.72, delay: idx * 0.055, ease: EASE_OUT }}
+              transition={
+                isReduced
+                  ? { duration: 0 }
+                  : { duration: 0.72, delay: idx * 0.055, ease: EASE_OUT }
+              }
               className={layout.span}
             >
               <Link
@@ -139,7 +155,7 @@ export function CommitteesSection({ committees }: { committees: PublicCommittee[
                 >
                   {committee.memberCount > 0
                     ? `${committee.memberCount} ${committee.memberCount === 1 ? "member" : "members"}`
-                    : "Roster assignment open"}
+                    : `Explore CAI | ${committee.code}`}
                 </p>
               </Link>
             </motion.div>
@@ -149,8 +165,7 @@ export function CommitteesSection({ committees }: { committees: PublicCommittee[
 
       <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-ink-dark/12 pt-6 sm:flex-row sm:items-center">
         <p className="text-sm text-ink-dark-muted">
-          Interested in contributing to one of these seven tracks? Student membership intake is
-          open.
+          Student membership intake is open across all seven tracks.
         </p>
         <Button href="/register" variant="primary" tone="day">
           Apply to join a committee

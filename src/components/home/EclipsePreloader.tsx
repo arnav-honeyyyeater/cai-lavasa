@@ -582,14 +582,15 @@ export function EclipsePreloader({ onComplete }: EclipsePreloaderProps) {
         className="pointer-events-none fixed inset-0 z-25 block h-full w-full"
       />
       {phase === "sky" && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex items-center justify-between px-5 sm:px-8">
-          <span className="font-mono text-xs tracking-[0.08em] text-ink-light-muted">
-            CHRIST University · Centre for AI Lavasa
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex items-center justify-between gap-3 bg-gradient-to-t from-night-950/80 via-night-950/40 to-transparent px-4 pt-12 pb-6 sm:px-8">
+          <span className="min-w-0 truncate font-mono text-xs tracking-[0.08em] text-ink-light/95">
+            <span className="sm:hidden">CHRIST Lavasa · CAI</span>
+            <span className="hidden sm:inline">CHRIST University · Centre for AI Lavasa</span>
           </span>
           <button
             type="button"
             onClick={handleSkip}
-            className="pointer-events-auto cursor-pointer rounded-[2px] border border-ink-light/25 bg-night-950/75 px-4 py-2 font-mono text-xs tracking-[0.08em] text-ink-light uppercase backdrop-blur-sm transition-colors hover:border-gold-400 hover:text-gold-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400"
+            className="pointer-events-auto shrink-0 cursor-pointer whitespace-nowrap rounded-[2px] border border-ink-light/25 bg-night-950/75 px-4 py-2 font-mono text-xs tracking-[0.08em] text-ink-light uppercase backdrop-blur-sm transition-colors hover:border-gold-400 hover:text-gold-400 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400"
           >
             Skip intro
           </button>

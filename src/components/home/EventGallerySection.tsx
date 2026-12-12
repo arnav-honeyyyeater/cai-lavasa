@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, ArrowRight, X, Images } from "@phosphor-icons/react";
 import { KineticText } from "@/components/motion/KineticText";
 import { ScrollReveal } from "@/components/motion/ScrollReveal";
@@ -54,12 +54,6 @@ function formatEventDate(raw: string | null): string {
  */
 export function EventGallerySection({ photos, events }: EventGallerySectionProps) {
   const reduced = useReducedMotion();
-  const gridContainerRef = useRef<HTMLDivElement | null>(null);
-  const { scrollYProgress } = useScroll({
-    target: gridContainerRef,
-    offset: ["start end", "end start"],
-  });
-  const centerParallaxY = useTransform(scrollYProgress, [0, 1], reduced ? [0, 0] : [18, -18]);
 
   const eventFilters = useMemo(() => {
     const withPhotos = events.filter((ev) => photos.some((p) => p.eventId === ev.id));
@@ -79,10 +73,17 @@ export function EventGallerySection({ photos, events }: EventGallerySectionProps
   const [activeKey, setActiveKey] = useState("all");
   const [showAll, setShowAll] = useState(false);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const tablistRef = useRef<HTMLDivElement | null>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
-  const [pillStyle, setPillStyle] = useState({ left: 0, width: 0, ready: false });
+  const [pillStyle, setPillStyle] = useState({
+    left: 0,
+    top: 0,
+    width: 0,
+    height: 0,
+    ready: false,
+  });
 
   const filtered = useMemo(() => {
     if (activeKey === "all") return photos;
@@ -102,12 +103,30 @@ export function EventGallerySection({ photos, events }: EventGallerySectionProps
   useEffect(() => {
     const idx = eventFilters.findIndex((f) => f.key === activeKey);
     const btn = tabRefs.current[idx];
+    const tablist = tablistRef.current;
     if (!btn) return;
-    setPillStyle({
-      left: btn.offsetLeft,
-      width: btn.offsetWidth,
-      ready: true,
-    });
+
+    const updatePill = () => {
+      setPillStyle({
+        left: btn.offsetLeft,
+        top: btn.offsetTop,
+        width: btn.offsetWidth,
+        height: btn.offsetHeight,
+        ready: true,
+      });
+    };
+
+    updatePill();
+
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", updatePill);
+      return () => window.removeEventListener("resize", updatePill);
+    }
+
+    const observer = new ResizeObserver(updatePill);
+    if (tablist) observer.observe(tablist);
+    observer.observe(btn);
+    return () => observer.disconnect();
   }, [activeKey, eventFilters]);
 
   useEffect(() => {
@@ -167,20 +186,22 @@ export function EventGallerySection({ photos, events }: EventGallerySectionProps
       )}
 
       {/* Leonardo-style sliding pill filter bar */}
-      <div className="mt-8 mb-10 w-full overflow-x-auto rounded-full bg-night-950 p-1.5">
+      <div className="mt-8 mb-10 w-full overflow-x-hidden rounded-[4px] bg-night-950 p-1.5 sm:rounded-full">
         <div
+          ref={tablistRef}
           role="tablist"
           aria-label="Filter event photographs"
-          className="relative flex min-w-max items-center justify-between gap-1 px-1"
+          className="relative flex flex-wrap items-center gap-1 sm:flex-nowrap sm:justify-between sm:px-1"
         >
           {pillStyle.ready && (
             <div
               aria-hidden="true"
               style={{
-                transform: `translate3d(${pillStyle.left}px, 0, 0)`,
+                transform: `translate3d(${pillStyle.left}px, ${pillStyle.top}px, 0)`,
                 width: `${pillStyle.width}px`,
+                height: `${pillStyle.height}px`,
               }}
-              className="pointer-events-none absolute top-0 bottom-0 left-0 rounded-full bg-gold-500 transition-all duration-300 ease-out"
+              className="pointer-events-none absolute top-0 left-0 rounded-[3px] bg-gold-500 transition-all duration-300 ease-out sm:rounded-full"
             />
           )}
           {eventFilters.map((filter, idx) => {
@@ -198,7 +219,7 @@ export function EventGallerySection({ photos, events }: EventGallerySectionProps
                   setActiveKey(filter.key);
                   setShowAll(false);
                 }}
-                className={`relative z-10 flex-1 cursor-pointer rounded-full px-5 py-2.5 text-xs font-semibold tracking-[0.04em] whitespace-nowrap transition-colors duration-300 ${
+                className={`relative z-10 flex-auto cursor-pointer rounded-[3px] px-3 py-2 text-[11px] font-semibold tracking-[0.04em] whitespace-nowrap transition-colors duration-300 sm:flex-1 sm:rounded-full sm:px-5 sm:py-2.5 sm:text-xs ${
                   selected ? "text-night-950" : "text-ink-light/85 hover:text-ink-light"
                 }`}
               >
@@ -217,52 +238,46 @@ export function EventGallerySection({ photos, events }: EventGallerySectionProps
           </p>
         </div>
       ) : (
-        <div ref={gridContainerRef}>
-          <div className="grid grid-cols-1 gap-x-5 gap-y-12 sm:grid-cols-2 xl:grid-cols-3">
-            {displayed.map((photo, index) => {
-              const isApiMedia = photo.src.startsWith("/api/media/");
-              const isCenterCol = index % 3 === 1;
-              return (
-                <motion.div
-                  key={`${activeKey}-${photo.id}`}
-                  style={isCenterCol ? { y: centerParallaxY } : undefined}
-                >
-                  <ScrollReveal variant="clip-up" delay={(index % 3) * 0.08}>
-                    <figure className="group flex flex-col">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          lastTriggerRef.current = e.currentTarget;
-                          setLightboxIdx(index);
-                        }}
-                        className="relative aspect-[0.8] w-full cursor-pointer overflow-hidden rounded-[2px] bg-day-100 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cobalt-500"
-                      >
-                        <Image
-                          src={photo.src}
-                          alt={photo.caption}
-                          fill
-                          sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                          unoptimized={isApiMedia}
-                          className="ev-thumb object-cover"
-                        />
-                      </button>
-                      <figcaption className="mt-3 flex items-baseline justify-between gap-4 text-sm leading-snug text-ink-dark">
-                        <span>{photo.caption}</span>
-                        <span className="shrink-0 font-mono text-xs text-ink-dark-muted">
-                          {String(index + 1).padStart(2, "0")}
-                        </span>
-                      </figcaption>
-                    </figure>
-                  </ScrollReveal>
-                </motion.div>
-              );
-            })}
-          </div>
+        <div className="grid grid-cols-1 gap-x-5 gap-y-12 sm:grid-cols-2 xl:grid-cols-3">
+          {displayed.map((photo, index) => {
+            const isApiMedia = photo.src.startsWith("/api/media/");
+            return (
+              <div key={`${activeKey}-${photo.id}`}>
+                <ScrollReveal variant="clip-up" delay={(index % 3) * 0.08}>
+                  <figure className="group flex flex-col">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        lastTriggerRef.current = e.currentTarget;
+                        setLightboxIdx(index);
+                      }}
+                      className="relative aspect-[0.8] w-full cursor-pointer overflow-hidden rounded-[2px] bg-day-100 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cobalt-500"
+                    >
+                      <Image
+                        src={photo.src}
+                        alt={photo.caption}
+                        fill
+                        sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                        unoptimized={isApiMedia}
+                        className="ev-thumb object-cover"
+                      />
+                    </button>
+                    <figcaption className="mt-3 flex items-baseline justify-between gap-4 text-sm leading-snug text-ink-dark">
+                      <span>{photo.caption}</span>
+                      <span className="shrink-0 font-mono text-xs text-ink-dark-muted">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                    </figcaption>
+                  </figure>
+                </ScrollReveal>
+              </div>
+            );
+          })}
         </div>
       )}
 
       {filtered.length > 6 && (
-        <div className="mt-12 flex justify-center">
+        <div className="mt-8 flex justify-center">
           <Button variant="secondary" tone="day" onClick={() => setShowAll((s) => !s)}>
             {showAll ? "Show featured 6 frames" : `View all ${filtered.length} photographs`}
           </Button>

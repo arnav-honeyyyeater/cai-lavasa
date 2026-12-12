@@ -62,9 +62,10 @@ export function KineticText({
 
   const words = text.split(/\s+/);
   const italicSet = new Set(italicWords.map((w) => w.toLowerCase()));
+  const wrapperClass = `${/\bleading-/.test(className) ? "" : "leading-[1.12] "}${className}`.trim();
 
   return (
-    <Tag ref={ref as never} aria-label={text} className={className}>
+    <Tag ref={ref as never} aria-label={text} className={wrapperClass}>
       {words.map((word, idx) => {
         const bare = word.replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
         const isItalic = italicSet.has(bare);
@@ -72,7 +73,7 @@ export function KineticText({
           <span
             key={`${word}-${idx}`}
             aria-hidden="true"
-            className="inline-block overflow-hidden align-bottom pb-[0.1em]"
+            className="inline-block overflow-hidden align-bottom -my-[0.04em] py-[0.04em]"
           >
             <span
               data-kinetic-word=""

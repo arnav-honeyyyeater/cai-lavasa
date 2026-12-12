@@ -73,7 +73,7 @@ export function NewsArchiveGrid({ items }: { items: PublicNewsItem[] }) {
                 className="flex flex-col justify-between overflow-hidden rounded-[2px] border border-ink-dark/12 bg-day-white transition-colors hover:border-night-950/40"
               >
                 <div>
-                  {item.coverUrl && (
+                  {item.coverUrl ? (
                     <div className="relative aspect-[16/10] w-full overflow-hidden bg-day-100">
                       <Image
                         src={item.coverUrl}
@@ -81,8 +81,41 @@ export function NewsArchiveGrid({ items }: { items: PublicNewsItem[] }) {
                         fill
                         sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                         unoptimized={isApiMedia}
-                        className="object-cover object-[50%_25%]"
+                        className="object-cover object-[50%_35%]"
                       />
+                    </div>
+                  ) : (
+                    <div className="relative flex aspect-[16/10] w-full flex-col justify-between overflow-hidden bg-night-950 p-5 text-ink-light">
+                      <svg
+                        viewBox="0 0 220 140"
+                        fill="none"
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -top-6 -right-6 h-44 w-44 text-ink-light/15"
+                      >
+                        <circle cx="130" cy="60" r="56" stroke="currentColor" strokeWidth="1" />
+                        <circle
+                          cx="130"
+                          cy="60"
+                          r="38"
+                          stroke="currentColor"
+                          strokeWidth="1"
+                          strokeDasharray="3 4"
+                          className="text-gold-400/45"
+                        />
+                        <circle
+                          cx="130"
+                          cy="60"
+                          r="3"
+                          fill="currentColor"
+                          className="text-gold-400/70"
+                        />
+                      </svg>
+                      <span className="relative z-10 font-mono text-xs text-gold-400">
+                        {item.category}
+                      </span>
+                      <span className="relative z-10 font-mono text-[11px] tracking-[0.14em] text-ink-light-muted">
+                        CAI Lavasa
+                      </span>
                     </div>
                   )}
                   <div className="p-6">

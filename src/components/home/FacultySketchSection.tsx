@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowUpRight } from "@phosphor-icons/react";
 import { KineticText } from "@/components/motion/KineticText";
@@ -24,6 +24,8 @@ export interface FacultyMember {
 interface FacultySketchSectionProps {
   faculty: FacultyMember[];
 }
+
+const emptySubscribe = () => () => {};
 
 function buildOrganicBlobPath(
   cx: number,
@@ -66,6 +68,8 @@ export function FacultySketchSection({ faculty }: FacultySketchSectionProps) {
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [lockedColor, setLockedColor] = useState(false);
   const reduced = useReducedMotion();
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const isReduced = mounted && Boolean(reduced);
 
   const stackRef = useRef<HTMLDivElement | null>(null);
   const clipPathRef = useRef<SVGPathElement | null>(null);
@@ -88,7 +92,7 @@ export function FacultySketchSection({ faculty }: FacultySketchSectionProps) {
     const stack = stackRef.current;
     if (!stack || !hasRealPair) return;
 
-    if (reduced) {
+    if (isReduced) {
       if (clipPathRef.current) {
         clipPathRef.current.setAttribute("d", "M 0 0 H 1000 V 1200 H 0 Z");
       }
@@ -134,7 +138,7 @@ export function FacultySketchSection({ faculty }: FacultySketchSectionProps) {
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [lockedColor, hasRealPair, reduced, selectedIdx]);
+  }, [lockedColor, hasRealPair, isReduced, selectedIdx]);
 
   if (!active) return null;
 
@@ -151,6 +155,7 @@ export function FacultySketchSection({ faculty }: FacultySketchSectionProps) {
         <div className="lg:col-span-5">
           <ScrollReveal variant="clip-up">
             {hasRealPair ? (
+              <>
               <div
                 ref={stackRef}
                 onPointerMove={handleMove}
@@ -212,11 +217,23 @@ export function FacultySketchSection({ faculty }: FacultySketchSectionProps) {
                     style={{ opacity: 0, transition: "opacity 220ms ease" }}
                   />
                 </svg>
-
-                <span className="pointer-events-none absolute bottom-3 left-3 rounded-[2px] border border-ink-dark/14 bg-day-white/92 px-3 py-1 font-mono text-xs text-ink-dark backdrop-blur-sm">
-                  {lockedColor ? "Colour locked · Click to sketch" : "Move cursor to reveal"}
+              </div>
+              <div className="mx-auto mt-2.5 flex w-full max-w-[420px] items-center justify-between gap-2 font-mono text-xs text-ink-dark-muted">
+                <span className="hidden md:inline">
+                  {lockedColor
+                    ? "Colour locked · Click to sketch"
+                    : "Move cursor over portrait · Click to lock"}
+                </span>
+                <span className="md:hidden">
+                  {lockedColor
+                    ? "Colour locked · Tap for sketch"
+                    : "Tap portrait to reveal colour"}
+                </span>
+                <span className="shrink-0 text-gold-700">
+                  {lockedColor ? "Colour" : "Sketch"}
                 </span>
               </div>
+            </>
             ) : (
               <div className="relative mx-auto aspect-[3/4] w-full max-w-[420px] overflow-hidden rounded-[2px] border border-ink-dark/12">
                 <MemberPortrait
@@ -233,9 +250,9 @@ export function FacultySketchSection({ faculty }: FacultySketchSectionProps) {
           <AnimatePresence mode="wait">
             <motion.div
               key={active.id}
-              initial={reduced ? false : { opacity: 0, y: 14 }}
+              initial={isReduced ? false : { opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={reduced ? undefined : { opacity: 0, y: -10 }}
+              exit={isReduced ? undefined : { opacity: 0, y: -10 }}
               transition={{ duration: 0.34, ease: EASE_OUT }}
             >
               <p className="font-mono text-xs font-medium text-gold-700">{active.roleTitle}</p>
