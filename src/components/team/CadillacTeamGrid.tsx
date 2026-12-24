@@ -1,9 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useReducedMotion } from "motion/react";
+import { gsap } from "gsap";
 import { ArrowUpRight, X } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/Button";
 import { MemberPortrait } from "@/components/ui/MemberPortrait";
+
+const emptySubscribe = () => () => {};
 
 export interface TeamCardMember {
   id: string;
@@ -116,6 +120,12 @@ export function CadillacTeamGrid({
   );
   const [selectedMember, setSelectedMember] = useState<TeamCardMember | null>(null);
 
+  const reduced = useReducedMotion();
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const isReduced = mounted && Boolean(reduced);
+
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const hasAnimatedRef = useRef(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -162,6 +172,38 @@ export function CadillacTeamGrid({
     () => committees.find((c) => c.code.toUpperCase() === activeFilter.toUpperCase()) ?? null,
     [committees, activeFilter]
   );
+
+  // Photos rise smoothly from downwards into the arranged grid form
+  useEffect(() => {
+    if (!showFilters || isReduced) return;
+    const grid = gridRef.current;
+    if (!grid) return;
+
+    const cards = grid.querySelectorAll<HTMLElement>("[data-team-card]");
+    if (cards.length === 0) return;
+
+    const delay = hasAnimatedRef.current ? 0.04 : 0.32;
+    hasAnimatedRef.current = true;
+
+    const tween = gsap.fromTo(
+      cards,
+      { y: 76, opacity: 0, scale: 0.96 },
+      {
+        y: 0,
+        opacity: 1,
+        scale: 1,
+        duration: 0.72,
+        delay,
+        stagger: 0.055,
+        ease: "power3.out",
+        clearProps: "transform,opacity",
+      }
+    );
+
+    return () => {
+      tween.kill();
+    };
+  }, [activeFilter, showFilters, isReduced]);
 
   return (
     <div>
@@ -221,9 +263,9 @@ export function CadillacTeamGrid({
           </div>
         )
       ) : (
-        <div className="grid grid-cols-2 gap-3.5 sm:gap-6 lg:grid-cols-4">
+        <div ref={gridRef} className="grid grid-cols-2 gap-3.5 sm:gap-6 lg:grid-cols-4">
           {visible.map((member) => (
-            <div key={member.id}>
+            <div key={member.id} data-team-card="">
               <button
                 type="button"
                 onClick={(e) => {

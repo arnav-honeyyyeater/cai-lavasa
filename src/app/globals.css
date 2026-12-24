@@ -392,9 +392,16 @@ body {
   }
 }
 
-/* Suspend ambient loops when tab is hidden */
+/* Suspend ambient loops when tab is hidden or hero is scrolled offscreen */
 body[data-tab-hidden="true"] * {
   animation-play-state: paused !important;
+}
+
+[data-offscreen="true"] .eclipse-corona-motion,
+[data-offscreen="true"] .stars-drift,
+[data-offscreen="true"] .stars-twinkle,
+[data-offscreen="true"] .info-ping {
+  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {

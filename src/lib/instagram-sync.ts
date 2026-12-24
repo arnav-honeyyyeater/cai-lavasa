@@ -325,6 +325,13 @@ export async function syncInstagramPosts(options?: {
         .limit(1);
 
       if (existing) {
+        const coverObjectId =
+          existing.coverObjectId ??
+          (await persistRemoteCover(
+            post.imageUrl,
+            post.instagramPostId,
+            options?.actor?.id ?? null
+          ));
         await db
           .update(newsItems)
           .set({
@@ -332,6 +339,8 @@ export async function syncInstagramPosts(options?: {
             summary: parsed.summary,
             category: parsed.category,
             externalUrl: safePermalink,
+            coverObjectId,
+            publishedAt: post.publishedAt,
             updatedAt: now,
           })
           .where(eq(newsItems.id, existing.id));
@@ -407,15 +416,15 @@ export async function syncInstagramPosts(options?: {
   };
 }
 
-/** Triggers non-blocking background Instagram sync when an API/feed token is configured and interval elapsed. */
-export async function maybeTriggerBackgroundInstagramSync(): Promise<void> {
-  const hasProvider =
-    Boolean(process.env.INSTAGRAM_ACCESS_TOKEN?.trim()) ||
-    Boolean(process.env.INSTAGRAM_FEED_URL?.trim());
-  if (!hasProvider) return;
+/** Triggers background Instagram sync (Graph API, feed URL, or public profile) when interval elapsed. */
+export async function maybeTriggerBackgroundInstagramSync(options?: {
+  awaitResult?: boolean;
+  timeoutMs?: number;
+}): Promise<void> {
+  if (process.env.NODE_ENV === "test" || process.env.VITEST) return;
 
   const nowMs = Date.now();
-  const intervalMinutes = Math.max(5, Number(process.env.INSTAGRAM_SYNC_INTERVAL_MINUTES || 60));
+  const intervalMinutes = Math.max(1, Number(process.env.INSTAGRAM_SYNC_INTERVAL_MINUTES || 5));
   const intervalMs = intervalMinutes * 60 * 1000;
 
   if (gSync.__caiIgSyncLock && nowMs - gSync.__caiIgSyncLock < 60_000) return;
@@ -428,7 +437,16 @@ export async function maybeTriggerBackgroundInstagramSync(): Promise<void> {
     if (nowMs - lastMs < intervalMs) return;
 
     gSync.__caiIgSyncLock = nowMs;
-    void syncInstagramPosts().catch(() => undefined);
+    const syncPromise = syncInstagramPosts().catch(() => undefined);
+    if (options?.awaitResult) {
+      const timeoutMs = options.timeoutMs ?? 2500;
+      await Promise.race([
+        syncPromise,
+        new Promise<void>((resolve) => setTimeout(resolve, timeoutMs)),
+      ]);
+    } else {
+      void syncPromise;
+    }
   } catch {
     // Background sync must never fail public page rendering
   }

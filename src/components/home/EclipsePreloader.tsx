@@ -255,7 +255,10 @@ function rasterizeCircularDisc(
 }
 
 export function getEclipseDiscRadius(): number {
-  return (typeof window !== "undefined" && window.innerWidth < 1024 ? 180 : 220) / 2;
+  if (typeof window === "undefined") return 220 / 2;
+  if (window.innerWidth < 768) return 132 / 2;
+  if (window.innerWidth < 1024) return 180 / 2;
+  return 220 / 2;
 }
 
 function overlapFraction(rs: number, rm: number, d: number): number {

@@ -3,12 +3,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ArrowLeft, ArrowRight, X, Images } from "@phosphor-icons/react";
 import { KineticText } from "@/components/motion/KineticText";
 import { ScrollReveal } from "@/components/motion/ScrollReveal";
 import { Section } from "@/components/ui/Section";
 import { Button } from "@/components/ui/Button";
 import { EASE_OUT } from "@/lib/intro-phase";
+
+gsap.registerPlugin(ScrollTrigger);
 
 export interface PublicPhoto {
   id: string;
@@ -77,6 +81,7 @@ export function EventGallerySection({ photos, events }: EventGallerySectionProps
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const didMountRef = useRef(false);
   const [pillStyle, setPillStyle] = useState({
     left: 0,
     top: 0,
@@ -128,6 +133,17 @@ export function EventGallerySection({ photos, events }: EventGallerySectionProps
     observer.observe(btn);
     return () => observer.disconnect();
   }, [activeKey, eventFilters]);
+
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    const id = window.requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [activeKey, showAll]);
 
   useEffect(() => {
     if (lightboxIdx === null) return;

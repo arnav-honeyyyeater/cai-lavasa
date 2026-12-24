@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import {
   ArrowCounterClockwise,
@@ -114,10 +114,52 @@ function NewsGridCard({ item }: { item: PublicNewsItem }) {
 }
 
 export function NewsArchiveGrid({ items }: { items: PublicNewsItem[] }) {
+  const [polledItems, setPolledItems] = useState<PublicNewsItem[] | null>(null);
+  const liveItems = polledItems ?? items;
   const [filter, setFilter] = useState<"all" | "instagram" | "campus">("all");
   const [viewMode, setViewMode] = useState<"interactive" | "grid">("interactive");
   const [aligned, setAligned] = useState(false);
   const [dropVersion, setDropVersion] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    let lastFetched = 0;
+
+    const refreshNews = async () => {
+      if (document.hidden) return;
+      const now = Date.now();
+      if (now - lastFetched < 30_000) return;
+      lastFetched = now;
+      try {
+        const res = await fetch("/api/news", { cache: "no-store" });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { items?: PublicNewsItem[] };
+        if (Array.isArray(data.items) && data.items.length > 0 && !cancelled) {
+          setPolledItems(data.items);
+        }
+      } catch {
+        // Keep current items if offline
+      }
+    };
+
+    const initTimer = window.setTimeout(() => {
+      void refreshNews();
+    }, 1500);
+    const interval = window.setInterval(() => {
+      void refreshNews();
+    }, 5 * 60 * 1000);
+    const onVisibility = () => {
+      if (!document.hidden) void refreshNews();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(initTimer);
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
 
   const isReducedMotion = useSyncExternalStore(
     subscribeReducedMotion,
@@ -127,16 +169,16 @@ export function NewsArchiveGrid({ items }: { items: PublicNewsItem[] }) {
 
   const filtered = useMemo(() => {
     if (filter === "instagram") {
-      return items.filter((i) => i.sourceType === "instagram" || i.sourceLabel.startsWith("@"));
+      return liveItems.filter((i) => i.sourceType === "instagram" || i.sourceLabel.startsWith("@"));
     }
     if (filter === "campus") {
-      return items.filter((i) => i.sourceType !== "instagram" && !i.sourceLabel.startsWith("@"));
+      return liveItems.filter((i) => i.sourceType !== "instagram" && !i.sourceLabel.startsWith("@"));
     }
-    return items;
-  }, [items, filter]);
+    return liveItems;
+  }, [liveItems, filter]);
 
   const tabs: { id: "all" | "instagram" | "campus"; label: string }[] = [
-    { id: "all", label: `All dispatches (${items.length})` },
+    { id: "all", label: `All dispatches (${liveItems.length})` },
     { id: "instagram", label: "Instagram @cai.christlavasa" },
     { id: "campus", label: "Campus & Outreach" },
   ];
@@ -226,7 +268,7 @@ export function NewsArchiveGrid({ items }: { items: PublicNewsItem[] }) {
             {showInteractive ? (
               <div>
                 <p className="mb-3 font-mono text-xs text-ink-dark-muted">
-                  Drag, toss, and stack the cards below, or align them into a reading grid.
+                  Drag and toss cards freely across the page, or align them into a reading grid.
                 </p>
                 <InteractiveNewsStage
                   items={stageItems}

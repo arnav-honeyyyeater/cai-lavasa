@@ -113,11 +113,10 @@ export function ScrambleText({
                   .slice(0, lineIdx)
                   .reduce((acc, prev) => acc + prev.length + 1, 0);
                 const localIdx = myIdx - lineOffset;
-                const display = renderedLines
-                  ? [...(renderedLines[lineIdx] || "")][localIdx] ?? "\u00A0"
-                  : active
-                    ? ch
-                    : "\u00A0";
+                const display =
+                  active && renderedLines
+                    ? [...(renderedLines[lineIdx] || "")][localIdx] ?? ch
+                    : ch;
 
                 return (
                   <span key={myIdx} className="relative inline-block">

@@ -10,45 +10,40 @@ import { MANIFESTO_FACTS } from "@/content/site";
 gsap.registerPlugin(ScrollTrigger);
 
 /**
- * Curved Planetary Daylight Horizon Dome (ported from divulgacion.trioeclipses.es dome transition):
- * - Rises from Midnight Sky with borderTopRadius flattening cleanly as the viewport enters Act II Daylight
- * - Hosts high-contrast NY Phil KineticText thesis + stateofaidesign-style editorial rule grid
+ * Daylight Act II Manifesto section emerging seamlessly from inside the "MANY MORE" portal:
+ * - Matches bg-day-50 outer canvas for a zero-seam handoff out of Slide 3
+ * - Subtle scrubbed scale-up and rise into the high-contrast KineticText thesis grid
  */
 export function KineticManifesto() {
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const domeRef = useRef<HTMLElement | null>(null);
+  const contentRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const wrap = wrapRef.current;
-    const dome = domeRef.current;
-    if (!wrap || !dome) return;
+    const content = contentRef.current;
+    if (!wrap || !content) return;
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced) {
-      dome.style.borderTopLeftRadius = "0px";
-      dome.style.borderTopRightRadius = "0px";
+      content.style.transform = "none";
       return;
     }
 
-    const startCurve = window.innerWidth < 768 ? "36% 56px" : "48% 120px";
-
     const ctx = gsap.context(() => {
       gsap.fromTo(
-        dome,
+        content,
         {
-          borderTopLeftRadius: startCurve,
-          borderTopRightRadius: startCurve,
-          y: 44,
+          scale: 0.96,
+          y: 24,
         },
         {
-          borderTopLeftRadius: "0px 0px",
-          borderTopRightRadius: "0px 0px",
+          scale: 1,
           y: 0,
           ease: "power2.out",
           scrollTrigger: {
             trigger: wrap,
-            start: "top 96%",
-            end: "top 40%",
+            start: "top 95%",
+            end: "top 45%",
             scrub: 0.6,
             invalidateOnRefresh: true,
           },
@@ -60,11 +55,11 @@ export function KineticManifesto() {
   }, []);
 
   return (
-    <div ref={wrapRef} className="relative bg-night-950">
+    <div ref={wrapRef} className="relative bg-day-50">
       <section
-        ref={domeRef}
+        ref={contentRef}
         data-theme="day"
-        className="relative z-10 overflow-hidden bg-day-50 pt-20 pb-16 text-ink-dark sm:pt-24 sm:pb-20"
+        className="relative z-10 overflow-hidden bg-day-50 pt-20 pb-16 text-ink-dark will-change-transform sm:pt-24 sm:pb-20"
       >
         <div className="mx-auto max-w-[1320px] px-4 sm:px-8">
           <div className="max-w-5xl">

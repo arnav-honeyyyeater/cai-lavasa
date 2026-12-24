@@ -1,4 +1,4 @@
-import { count } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { ensureSchema, getDb } from "./index";
 import {
   adminUsers,
@@ -149,6 +149,23 @@ export async function runSeed(options?: { forcePasswords?: boolean }): Promise<v
   if ((existingTeam[0]?.n ?? 0) === 0) {
     await db.insert(teamMembers).values(SEED_TEAM);
   }
+
+  // Keep Dr. Vandana Yadav's faculty profile link synced on existing local databases
+  await db
+    .update(teamMembers)
+    .set({
+      linkedinUrl:
+        "https://christuniversity.in/statistics_and-_data_science/faculty-details/MTA1Nzg=/MQ==",
+    })
+    .where(
+      and(
+        eq(teamMembers.fullName, "Dr. Vandana Yadav"),
+        eq(
+          teamMembers.linkedinUrl,
+          "https://lavasa.christuniversity.in/computer-science/faculty-profile/MTA1Nzg=/NTA0"
+        )
+      )
+    );
 
   const existingSessions = await db.select({ n: count() }).from(attendanceSessions);
   if ((existingSessions[0]?.n ?? 0) === 0) {

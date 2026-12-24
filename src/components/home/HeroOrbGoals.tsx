@@ -1,20 +1,27 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import Link from "next/link";
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
-  CaretDown,
-  EnvelopeSimple,
   Plus,
+  X,
 } from "@phosphor-icons/react";
+import type { PublicPhoto } from "@/components/home/EventGallerySection";
 import { Button } from "@/components/ui/Button";
 import { ScrambleText } from "@/components/motion/ScrambleText";
 import { SITE_INFO } from "@/content/site";
+import {
+  buildDepthLoopSlots,
+  computeDepthLoopPhotoFrame,
+  smoothstep,
+} from "@/lib/event-tunnel";
 import { EASE_OUT, useIntroPhase } from "@/lib/intro-phase";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -31,6 +38,7 @@ export interface HeroGoal {
 
 interface HeroOrbGoalsProps {
   goals: HeroGoal[];
+  photos?: PublicPhoto[];
   preloaderDone?: boolean;
 }
 
@@ -100,15 +108,12 @@ function HeroWingLink({
  * Circular SVG Orbital Text Ring (ported from divulgacion.trioeclipses.es CircularText)
  */
 function CircularOrbitText({ text }: { text: string }) {
+  const pathId = `cai-hero-orbit-path-${useId().replace(/:/g, "")}`;
   return (
-    <svg
-      className="h-full w-full -rotate-85 select-none"
-      viewBox="0 0 400 400"
-      aria-hidden="true"
-    >
+    <svg className="h-full w-full -rotate-85 select-none" viewBox="0 0 400 400" aria-hidden="true">
       <defs>
         <path
-          id="cai-hero-orbit-path"
+          id={pathId}
           d="M 200,200 m -154,0 a 154,154 0 1,1 308,0 a 154,154 0 1,1 -308,0"
         />
       </defs>
@@ -116,7 +121,7 @@ function CircularOrbitText({ text }: { text: string }) {
         style={{ fontSize: 16.5, letterSpacing: "0.28em" }}
         className="fill-ink-light/88 font-semibold uppercase"
       >
-        <textPath href="#cai-hero-orbit-path" startOffset="50%" textAnchor="middle">
+        <textPath href={`#${pathId}`} startOffset="50%" textAnchor="middle">
           {text}
         </textPath>
       </text>
@@ -125,23 +130,39 @@ function CircularOrbitText({ text }: { text: string }) {
 }
 
 /**
- * Interactive 2-Stage Awwwards Observatory Hero:
- * - Stage 1 ("ui" -> "handoff" -> "done"): Live centered CAI Eclipse + corona, CircularText ring,
- *   and 6 flanking directional photo-wipe wing links.
- * - Stage 2 (ScrollTrigger scrub): Left/right wings glide out, CircularText dissolves upward,
- *   the exact same CAI Eclipse scales 2.3x down into a lower planetary horizon crowned by a
- *   dashed orbit of 5 pulsing '+' pillar hotspots + ScrambleText mission manifesto.
+ * Interactive 4-Beat Awwwards Observatory Hero:
+ * - Slide 1 (Totality): Live centered CAI Eclipse + corona, CircularText ring, and 6 wing links.
+ * - Slide 2 (Strategic Pillars): CAI Eclipse glides down into a lower planetary horizon with 5 '+' nodes.
+ * - Slide 3 (Inside the CAI Logo): Camera returns to and dives straight into the CAI emblem, flying
+ *   through symmetrical alternating quartet waves of all hosted event photographs.
+ * - Out Transition (MANY MORE portal): Bold knockout typography zooms open to reveal Daylight Act II
+ *   (KineticManifesto) emerging cleanly from inside the text.
  */
-export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
+export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
   const sectionRef = useRef<HTMLElement | null>(null);
+  const stickyStageRef = useRef<HTMLDivElement | null>(null);
   const starsRef = useRef<HTMLDivElement | null>(null);
   const discWrapRef = useRef<HTMLDivElement | null>(null);
+  const coronaWrapRef = useRef<HTMLDivElement | null>(null);
+  const portalRingRef = useRef<HTMLDivElement | null>(null);
   const orbitRingRef = useRef<HTMLDivElement | null>(null);
   const leftWingRef = useRef<HTMLDivElement | null>(null);
   const rightWingRef = useRef<HTMLDivElement | null>(null);
   const bottomDockRef = useRef<HTMLDivElement | null>(null);
+  const stage1TitleRef = useRef<HTMLDivElement | null>(null);
+  const tunnelGlowRef = useRef<HTMLDivElement | null>(null);
+  const tunnelHeaderRef = useRef<HTMLDivElement | null>(null);
+  const photoCardRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const cardVisibleRef = useRef<boolean[]>([]);
+  const isInViewRef = useRef(true);
+  const openGoalIdRef = useRef<string | null>(null);
+  const manyMoreLayerRef = useRef<HTMLDivElement | null>(null);
+  const manyMoreMaskRef = useRef<HTMLDivElement | null>(null);
+  const manyMoreBloomRef = useRef<HTMLDivElement | null>(null);
   const stage2TopRef = useRef<HTMLDivElement | null>(null);
   const horizonArcRef = useRef<HTMLDivElement | null>(null);
+  const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
   const phase = useIntroPhase();
   const reducedMotion = useReducedMotion();
@@ -152,24 +173,54 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
   );
   const isReduced = mounted && Boolean(reducedMotion);
 
-  const [stage2Active, setStage2Active] = useState(false);
+  const [stage, setStage] = useState<1 | 2 | 3 | 4>(1);
   const [isBlinking, setIsBlinking] = useState(false);
   const [openGoalId, setOpenGoalId] = useState<string | null>(null);
-  const [mobileOpenId, setMobileOpenId] = useState<string | null>(goals[0]?.id ?? null);
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const lightboxOpenRef = useRef(false);
 
-  const stage2Visible = isReduced || stage2Active;
-  const stage1Hidden = !isReduced && stage2Active;
+  const hasTunnel = photos.length > 0;
+  const loopSlots = useMemo(() => buildDepthLoopSlots(photos.length), [photos.length]);
+  const desktopHeightDvh = hasTunnel ? 360 : 210;
+
+  useEffect(() => {
+    lightboxOpenRef.current = lightboxIdx !== null;
+  }, [lightboxIdx]);
+
+  useEffect(() => {
+    openGoalIdRef.current = openGoalId;
+  }, [openGoalId]);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || typeof IntersectionObserver === "undefined") return;
+    section.dataset.offscreen = "false";
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        const visible = Boolean(entry?.isIntersecting);
+        isInViewRef.current = visible;
+        section.dataset.offscreen = visible ? "false" : "true";
+      },
+      { rootMargin: "150px 0px" }
+    );
+    io.observe(section);
+    return () => io.disconnect();
+  }, []);
+
+  const stage2Visible = isReduced || stage === 2;
+  const stage1Hidden = !isReduced && stage !== 1;
   const uiRevealed = isReduced || phase !== "sky";
   const discReady = isReduced || phase === "handoff" || phase === "done";
   const pillars = useMemo(() => goals.slice(0, 5), [goals]);
 
   // Gentle desktop pointer parallax on starfield
   useEffect(() => {
-    if (isReduced || reducedMotion || window.innerWidth < 1024 || !starsRef.current) return;
+    if (isReduced || reducedMotion || !starsRef.current) return;
     const qx = gsap.quickTo(starsRef.current, "x", { duration: 0.9, ease: "power3.out" });
     const qy = gsap.quickTo(starsRef.current, "y", { duration: 0.9, ease: "power3.out" });
 
     const onMove = (e: PointerEvent) => {
+      if (window.innerWidth < 1024 || !isInViewRef.current) return;
       const nx = (e.clientX / window.innerWidth - 0.5) * 2;
       const ny = (e.clientY / window.innerHeight - 0.5) * 2;
       qx(nx * -14);
@@ -179,106 +230,517 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
     return () => window.removeEventListener("pointermove", onMove);
   }, [isReduced, reducedMotion]);
 
-  // Continuous ScrollTrigger scrub from Stage 1 (Totality) -> Stage 2 (Orbital Horizon)
+  // Continuous ScrollTrigger scrub: Slide 1 -> Slide 2 (Pillars) -> Slide 3 (Auto-looping Events) -> MANY MORE Portal
   useEffect(() => {
     const section = sectionRef.current;
-    if (!section || isReduced || reducedMotion || window.innerWidth < 768) return;
+    if (!section || isReduced || reducedMotion) return;
 
     let blinkTimer: number | undefined;
+    let snapTimer: number | undefined;
+    let autoGlidingUntil = 0;
+    let isExitingSlide3 = false;
+    let anchorSuppressUntil = 0;
+    let scrollDir: 1 | -1 = 1;
+    let loopPhase = 0;
+    let prevScrollProgress = 0;
+    let stage3Envelope = 0;
+    let wasTunnelVisible = false;
+    const BASE_SPEED = 0.042;
+    let vw = stickyStageRef.current?.clientWidth || window.innerWidth;
+    let vh = stickyStageRef.current?.clientHeight || window.innerHeight;
+
+    const clearPendingSnap = () => {
+      if (snapTimer !== undefined) {
+        window.clearTimeout(snapTimer);
+        snapTimer = undefined;
+      }
+    };
+
+    const suppressAutoGlide = () => {
+      clearPendingSnap();
+      isExitingSlide3 = false;
+      autoGlidingUntil = 0;
+      anchorSuppressUntil = performance.now() + 1400;
+    };
+
+    const onUserWheelInput = (e: WheelEvent) => {
+      clearPendingSnap();
+      if (isExitingSlide3) {
+        // Only scrolling UP cancels the 3-second Slide 3 exit glide
+        if (e.deltaY < -4) {
+          isExitingSlide3 = false;
+          autoGlidingUntil = 0;
+        }
+        return;
+      }
+      if (performance.now() < autoGlidingUntil) {
+        autoGlidingUntil = 0;
+      }
+    };
+
+    const onUserTouchStart = () => {
+      clearPendingSnap();
+      if (!isExitingSlide3 && performance.now() < autoGlidingUntil) {
+        autoGlidingUntil = 0;
+      }
+    };
+
+    const onAnchorClick = (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      if (target?.closest('a[href^="#"]')) {
+        suppressAutoGlide();
+      }
+    };
+
+    const dispatchSmoothGlide = (targetY: number, duration: number, exitingSlide3 = false) => {
+      isExitingSlide3 = exitingSlide3;
+      autoGlidingUntil = performance.now() + duration * 1000 + 180;
+      window.dispatchEvent(
+        new CustomEvent("cai-scroll-to", {
+          detail: { top: targetY, duration },
+        })
+      );
+    };
+
+    const updateTunnelFrames = (phaseVal: number, envelope: number) => {
+      if (envelope <= 0.005) {
+        if (!wasTunnelVisible) return;
+        wasTunnelVisible = false;
+        for (let i = 0; i < loopSlots.length; i += 1) {
+          if (!cardVisibleRef.current[i]) continue;
+          const el = photoCardRefs.current[i];
+          if (!el) continue;
+          el.style.opacity = "0";
+          el.style.visibility = "hidden";
+          el.style.pointerEvents = "none";
+          el.style.zIndex = "1";
+          cardVisibleRef.current[i] = false;
+        }
+        return;
+      }
+
+      wasTunnelVisible = true;
+      for (let i = 0; i < loopSlots.length; i += 1) {
+        const el = photoCardRefs.current[i];
+        if (!el) continue;
+        const frame = computeDepthLoopPhotoFrame(loopSlots[i], phaseVal, vw, vh);
+        const finalOpacity = frame.opacity * envelope;
+        if (!frame.visible || finalOpacity <= 0.004) {
+          if (!cardVisibleRef.current[i]) continue;
+          el.style.opacity = "0";
+          el.style.visibility = "hidden";
+          el.style.pointerEvents = "none";
+          el.style.zIndex = "1";
+          el.style.transform = "translate3d(-50%, -50%, 0) scale(0.42)";
+          cardVisibleRef.current[i] = false;
+        } else {
+          if (!cardVisibleRef.current[i]) {
+            el.style.visibility = "visible";
+            cardVisibleRef.current[i] = true;
+          }
+          el.style.opacity = finalOpacity.toFixed(3);
+          el.style.zIndex = String(frame.zIndex);
+          el.style.pointerEvents = finalOpacity > 0.42 ? "auto" : "none";
+          el.style.transform = `translate3d(calc(-50% + ${frame.x.toFixed(1)}px), calc(-50% + ${frame.y.toFixed(1)}px), 0) scale(${frame.scale.toFixed(3)})`;
+        }
+      }
+    };
+
+    const tickTunnel = (_time: number, deltaMs: number) => {
+      if (!hasTunnel || document.hidden || stage3Envelope <= 0.005) return;
+      const dt = Math.min(0.05, Math.max(0.001, deltaMs / 1000));
+      if (!lightboxOpenRef.current) {
+        loopPhase = (((loopPhase + BASE_SPEED * dt) % 1) + 1) % 1;
+        updateTunnelFrames(loopPhase, stage3Envelope);
+      }
+    };
+
+    const onResize = () => {
+      vw = stickyStageRef.current?.clientWidth || window.innerWidth;
+      vh = stickyStageRef.current?.clientHeight || window.innerHeight;
+      if (hasTunnel) updateTunnelFrames(loopPhase, stage3Envelope);
+    };
+
+    let ro: ResizeObserver | null = null;
+    if (hasTunnel && typeof ResizeObserver !== "undefined" && stickyStageRef.current) {
+      ro = new ResizeObserver(onResize);
+      ro.observe(stickyStageRef.current);
+    }
+    window.addEventListener("resize", onResize, { passive: true });
+    window.addEventListener("wheel", onUserWheelInput, { passive: true });
+    window.addEventListener("touchstart", onUserTouchStart, { passive: true });
+    window.addEventListener("hashchange", suppressAutoGlide);
+    window.addEventListener("cai-scroll-top", suppressAutoGlide);
+    document.addEventListener("click", onAnchorClick, true);
+    if (hasTunnel) {
+      gsap.ticker.add(tickTunnel);
+    }
 
     const ctx = gsap.context(() => {
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          trigger: section,
-          start: "top top",
-          end: "bottom bottom",
-          scrub: 0.65,
-          invalidateOnRefresh: true,
-          onUpdate: (self) => {
-            const entered = self.progress > 0.48;
-            setStage2Active((prev) => {
-              if (!prev && entered) {
-                setIsBlinking(true);
-                window.clearTimeout(blinkTimer);
-                blinkTimer = window.setTimeout(() => setIsBlinking(false), 1600);
+      if (hasTunnel) {
+        updateTunnelFrames(0, 0);
+
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: section,
+            start: "top top",
+            end: "bottom bottom",
+            scrub: 0.4,
+            invalidateOnRefresh: true,
+            onUpdate: (self) => {
+              const pr = self.progress;
+              const delta = pr - prevScrollProgress;
+              prevScrollProgress = pr;
+              if (Math.abs(delta) > 0.0001) {
+                scrollDir = delta > 0 ? 1 : -1;
               }
-              return entered;
-            });
-            if (self.progress <= 0.35) {
-              setOpenGoalId(null);
-            }
+
+              if (isExitingSlide3 && performance.now() >= autoGlidingUntil) {
+                isExitingSlide3 = false;
+              }
+              if (pr <= 0.03) {
+                isExitingSlide3 = false;
+              }
+
+              stage3Envelope =
+                smoothstep(0.34, 0.41, pr) * (1 - smoothstep(0.79, 0.84, pr));
+              updateTunnelFrames(loopPhase, stage3Envelope);
+
+              const now = performance.now();
+              if (now >= autoGlidingUntil && now >= anchorSuppressUntil) {
+                const sectionTop = section.offsetTop;
+                const scrollable = Math.max(1, section.offsetHeight - window.innerHeight);
+
+                // Transition Zone 1 (Start of Slide 3): End of Slide 2 -> settle at Slide 3 entry
+                if (scrollDir > 0 && pr >= 0.275 && pr < 0.425) {
+                  clearPendingSnap();
+                  snapTimer = window.setTimeout(() => {
+                    dispatchSmoothGlide(sectionTop + 0.425 * scrollable, 0.9);
+                  }, 60);
+                } else if (scrollDir < 0 && pr > 0.24 && pr <= 0.44) {
+                  clearPendingSnap();
+                  snapTimer = window.setTimeout(() => {
+                    dispatchSmoothGlide(sectionTop + 0.21 * scrollable, 0.85);
+                  }, 120);
+                }
+                // Slide 3 scroll down: exit smoothly in 3.0 seconds regardless of floating video progress
+                else if (scrollDir > 0 && pr >= 0.43 && pr < 0.78) {
+                  clearPendingSnap();
+                  dispatchSmoothGlide(sectionTop + section.offsetHeight, 3.0, true);
+                }
+                // MANY MORE rubber-band portal zone: auto-slide out into Daylight Act II or back into Slide 3
+                else if (pr >= 0.78 && pr < 0.995) {
+                  clearPendingSnap();
+                  if (scrollDir > 0) {
+                    dispatchSmoothGlide(sectionTop + section.offsetHeight, 1.35, true);
+                  } else if (pr <= 0.985) {
+                    snapTimer = window.setTimeout(() => {
+                      dispatchSmoothGlide(sectionTop + 0.68 * scrollable, 0.95);
+                    }, 160);
+                  }
+                }
+              }
+
+              const nextStage: 1 | 2 | 3 | 4 =
+                pr < 0.09 ? 1 : pr < 0.31 ? 2 : pr < 0.84 ? 3 : 4;
+              setStage((prev) => {
+                if (prev !== nextStage && nextStage === 2) {
+                  setIsBlinking(true);
+                  window.clearTimeout(blinkTimer);
+                  blinkTimer = window.setTimeout(() => setIsBlinking(false), 1600);
+                }
+                return prev === nextStage ? prev : nextStage;
+              });
+              if ((pr < 0.1 || pr >= 0.28) && openGoalIdRef.current !== null) {
+                setOpenGoalId(null);
+              }
+            },
           },
-        },
-      });
+        });
 
-      // Stage 1 exits (0.05..0.38)
-      if (bottomDockRef.current) {
-        tl.to(
-          bottomDockRef.current,
-          { y: 40, opacity: 0, duration: 0.28, ease: "power2.inOut" },
-          0.05
-        );
-      }
-      if (leftWingRef.current) {
-        tl.to(
-          leftWingRef.current,
-          { x: -90, opacity: 0, duration: 0.3, ease: "power2.inOut" },
-          0.08
-        );
-      }
-      if (rightWingRef.current) {
-        tl.to(
-          rightWingRef.current,
-          { x: 90, opacity: 0, duration: 0.3, ease: "power2.inOut" },
-          0.08
-        );
-      }
+        // SLIDE 1 -> SLIDE 2: Explicit fromTo so reverse scroll ALWAYS restores Slide 1 cleanly
+        if (stage1TitleRef.current) {
+          tl.fromTo(
+            stage1TitleRef.current,
+            { y: 0, opacity: 1 },
+            { y: -18, opacity: 0, duration: 0.06, ease: "power2.inOut" },
+            0.01
+          );
+        }
+        if (bottomDockRef.current) {
+          tl.fromTo(
+            bottomDockRef.current,
+            { y: 0, opacity: 1 },
+            { y: 40, opacity: 0, duration: 0.07, ease: "power2.inOut" },
+            0.01
+          );
+        }
+        if (leftWingRef.current) {
+          tl.fromTo(
+            leftWingRef.current,
+            { x: 0, opacity: 1 },
+            { x: -100, opacity: 0, duration: 0.07, ease: "power2.inOut" },
+            0.02
+          );
+        }
+        if (rightWingRef.current) {
+          tl.fromTo(
+            rightWingRef.current,
+            { x: 0, opacity: 1 },
+            { x: 100, opacity: 0, duration: 0.07, ease: "power2.inOut" },
+            0.02
+          );
+        }
+        if (orbitRingRef.current) {
+          tl.fromTo(
+            orbitRingRef.current,
+            { yPercent: 0, scale: 1, opacity: 1 },
+            { yPercent: -65, scale: 2.2, opacity: 0, duration: 0.08, ease: "power2.inOut" },
+            0.02
+          );
+        }
+        if (discWrapRef.current) {
+          tl.fromTo(
+            discWrapRef.current,
+            { y: "0vh", scale: 1, opacity: 1 },
+            { y: "44vh", scale: 2.0, opacity: 1, duration: 0.11, ease: "power2.inOut" },
+            0.02
+          );
+        }
+        if (stage2TopRef.current) {
+          tl.fromTo(
+            stage2TopRef.current,
+            { opacity: 0, y: 36 },
+            { opacity: 1, y: 0, duration: 0.07, ease: "power2.out" },
+            0.1
+          );
+        }
+        if (horizonArcRef.current) {
+          tl.fromTo(
+            horizonArcRef.current,
+            { opacity: 0, y: 90, scale: 0.92 },
+            { opacity: 1, y: 0, scale: 1, duration: 0.07, ease: "power2.out" },
+            0.11
+          );
+        }
 
-      // CircularText expands upward & fades out (0.10..0.38)
-      if (orbitRingRef.current) {
-        tl.to(
-          orbitRingRef.current,
-          { yPercent: -65, scale: 2.2, opacity: 0, duration: 0.28, ease: "power2.inOut" },
-          0.1
-        );
-      }
+        // SLIDE 2 -> SLIDE 3: Smooth background recession of CAI logo + circle boundary while Slide 3 flows over it
+        if (stage2TopRef.current) {
+          tl.to(
+            stage2TopRef.current,
+            { opacity: 0, y: -28, duration: 0.06, ease: "power2.inOut", immediateRender: false },
+            0.27
+          );
+        }
+        if (horizonArcRef.current) {
+          tl.to(
+            horizonArcRef.current,
+            { opacity: 0, y: 24, scale: 0.88, duration: 0.065, ease: "power2.inOut", immediateRender: false },
+            0.27
+          );
+        }
+        if (coronaWrapRef.current) {
+          tl.fromTo(
+            coronaWrapRef.current,
+            { opacity: 1 },
+            { opacity: 0.18, duration: 0.08, ease: "power2.inOut" },
+            0.28
+          );
+          tl.to(
+            coronaWrapRef.current,
+            { opacity: 0, duration: 0.06, ease: "power2.inOut", immediateRender: false },
+            0.78
+          );
+        }
+        if (discWrapRef.current) {
+          tl.to(
+            discWrapRef.current,
+            { y: "0vh", scale: 1.35, opacity: 0.22, duration: 0.11, ease: "power2.inOut", immediateRender: false },
+            0.275
+          );
+          tl.to(
+            discWrapRef.current,
+            { opacity: 0, duration: 0.06, ease: "power2.inOut", immediateRender: false },
+            0.81
+          );
+        }
+        if (portalRingRef.current) {
+          tl.fromTo(
+            portalRingRef.current,
+            { scale: 1.65, opacity: 0 },
+            { scale: 1.48, opacity: 0.26, duration: 0.1, ease: "power2.inOut" },
+            0.29
+          );
+          tl.to(
+            portalRingRef.current,
+            { opacity: 0, duration: 0.06, ease: "power2.inOut", immediateRender: false },
+            0.81
+          );
+        }
 
-      // Eclipse centerpiece glides down smoothly to form Stage 2 lower horizon (0.10..0.52)
-      if (discWrapRef.current) {
-        tl.to(
-          discWrapRef.current,
-          { y: "44vh", scale: 2.0, duration: 0.42, ease: "power2.inOut" },
-          0.1
-        );
-      }
+        // SLIDE 3: Arranged Auto-Flowing 3D Event Showcase (0.34..0.86)
+        if (tunnelGlowRef.current) {
+          tl.fromTo(
+            tunnelGlowRef.current,
+            { opacity: 0, scale: 0.75 },
+            { opacity: 0.78, scale: 1, duration: 0.07, ease: "power2.out" },
+            0.34
+          );
+          tl.to(
+            tunnelGlowRef.current,
+            { opacity: 0, scale: 1.18, duration: 0.05, ease: "power2.in", immediateRender: false },
+            0.81
+          );
+        }
+        if (tunnelHeaderRef.current) {
+          tl.fromTo(
+            tunnelHeaderRef.current,
+            { opacity: 0, scale: 0.94, y: 20 },
+            { opacity: 1, scale: 1, y: 0, duration: 0.07, ease: "power2.out" },
+            0.35
+          );
+          tl.to(
+            tunnelHeaderRef.current,
+            { opacity: 0, y: -24, scale: 0.96, duration: 0.05, ease: "power2.in", immediateRender: false },
+            0.81
+          );
+        }
 
-      // Stage 2 top manifesto row (0.38..0.64) + lower dashed orbital hotspots (0.42..0.68)
-      if (stage2TopRef.current) {
-        tl.fromTo(
-          stage2TopRef.current,
-          { opacity: 0, y: 36 },
-          { opacity: 1, y: 0, duration: 0.26, ease: "power2.out" },
-          0.38
-        );
-      }
-      if (horizonArcRef.current) {
-        tl.fromTo(
-          horizonArcRef.current,
-          { opacity: 0, y: 90, scale: 0.92 },
-          { opacity: 1, y: 0, scale: 1, duration: 0.26, ease: "power2.out" },
-          0.42
-        );
-      }
+        // OUT TRANSITION: "MANY MORE" emerges out of the zooming CAI logo into Daylight Slide 4
+        if (manyMoreLayerRef.current) {
+          tl.fromTo(
+            manyMoreLayerRef.current,
+            { autoAlpha: 0 },
+            { autoAlpha: 1, duration: 0.04, ease: "power2.out" },
+            0.84
+          );
+        }
+        if (manyMoreMaskRef.current) {
+          tl.fromTo(
+            manyMoreMaskRef.current,
+            { scale: 0.62, opacity: 1 },
+            { scale: 1, opacity: 1, duration: 0.055, ease: "back.out(1.25)" },
+            0.84
+          );
+          tl.to(
+            manyMoreMaskRef.current,
+            { scale: 18, duration: 0.09, ease: "power3.in", immediateRender: false },
+            0.9
+          );
+          tl.to(
+            manyMoreMaskRef.current,
+            { opacity: 0, duration: 0.035, ease: "power2.in", immediateRender: false },
+            0.955
+          );
+        }
+        if (manyMoreBloomRef.current) {
+          tl.fromTo(
+            manyMoreBloomRef.current,
+            { scale: 0.15, opacity: 0 },
+            { scale: 16, opacity: 1, duration: 0.065, ease: "power3.in" },
+            0.925
+          );
+        }
 
-      // Resting full-opacity dwell window (0.68..1.0)
-      tl.to({}, { duration: 0.32 }, 0.68);
+        // Normalize total timeline duration to 1.0
+        tl.to({}, { duration: 0.01 }, 0.99);
+      } else {
+        // Fallback 2-stage timeline when no hosted event photographs exist
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: section,
+            start: "top top",
+            end: "bottom bottom",
+            scrub: 0.65,
+            invalidateOnRefresh: true,
+            onUpdate: (self) => {
+              const nextStage: 1 | 2 = self.progress > 0.48 ? 2 : 1;
+              setStage((prev) => {
+                if (prev !== nextStage && nextStage === 2) {
+                  setIsBlinking(true);
+                  window.clearTimeout(blinkTimer);
+                  blinkTimer = window.setTimeout(() => setIsBlinking(false), 1600);
+                }
+                return prev === nextStage ? prev : nextStage;
+              });
+              if (self.progress <= 0.35) {
+                setOpenGoalId(null);
+              }
+            },
+          },
+        });
+
+        if (bottomDockRef.current) {
+          tl.to(
+            bottomDockRef.current,
+            { y: 40, opacity: 0, duration: 0.28, ease: "power2.inOut" },
+            0.05
+          );
+        }
+        if (leftWingRef.current) {
+          tl.to(
+            leftWingRef.current,
+            { x: -90, opacity: 0, duration: 0.3, ease: "power2.inOut" },
+            0.08
+          );
+        }
+        if (rightWingRef.current) {
+          tl.to(
+            rightWingRef.current,
+            { x: 90, opacity: 0, duration: 0.3, ease: "power2.inOut" },
+            0.08
+          );
+        }
+        if (orbitRingRef.current) {
+          tl.to(
+            orbitRingRef.current,
+            { yPercent: -65, scale: 2.2, opacity: 0, duration: 0.28, ease: "power2.inOut" },
+            0.1
+          );
+        }
+        if (discWrapRef.current) {
+          tl.to(
+            discWrapRef.current,
+            { y: "44vh", scale: 2.0, duration: 0.42, ease: "power2.inOut" },
+            0.1
+          );
+        }
+        if (stage2TopRef.current) {
+          tl.fromTo(
+            stage2TopRef.current,
+            { opacity: 0, y: 36 },
+            { opacity: 1, y: 0, duration: 0.26, ease: "power2.out" },
+            0.38
+          );
+        }
+        if (horizonArcRef.current) {
+          tl.fromTo(
+            horizonArcRef.current,
+            { opacity: 0, y: 90, scale: 0.92 },
+            { opacity: 1, y: 0, scale: 1, duration: 0.26, ease: "power2.out" },
+            0.42
+          );
+        }
+        tl.to({}, { duration: 0.32 }, 0.68);
+      }
     }, section);
 
     return () => {
+      clearPendingSnap();
       window.clearTimeout(blinkTimer);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("wheel", onUserWheelInput);
+      window.removeEventListener("touchstart", onUserTouchStart);
+      window.removeEventListener("hashchange", suppressAutoGlide);
+      window.removeEventListener("cai-scroll-top", suppressAutoGlide);
+      document.removeEventListener("click", onAnchorClick, true);
+      if (hasTunnel) {
+        gsap.ticker.remove(tickTunnel);
+      }
+      ro?.disconnect();
       ctx.revert();
     };
-  }, [isReduced, reducedMotion]);
+  }, [hasTunnel, isReduced, loopSlots, photos.length, reducedMotion]);
 
   // Close open hotspot popover on Escape or outside click
   useEffect(() => {
@@ -294,22 +756,55 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
     };
   }, []);
 
+  const closeLightbox = useCallback(() => {
+    setLightboxIdx(null);
+    lastTriggerRef.current?.focus();
+  }, []);
+
+  // Accessible Lightbox keyboard controls
+  useEffect(() => {
+    if (lightboxIdx === null || photos.length === 0) return;
+    closeBtnRef.current?.focus();
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        closeLightbox();
+      }
+      if (e.key === "ArrowRight") {
+        setLightboxIdx((i) => (i === null ? null : (i + 1) % photos.length));
+      }
+      if (e.key === "ArrowLeft") {
+        setLightboxIdx((i) => (i === null ? null : (i - 1 + photos.length) % photos.length));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [closeLightbox, lightboxIdx, photos.length]);
+
+  const activePhoto = lightboxIdx !== null ? photos[lightboxIdx] : null;
+  const sectionStyle: CSSProperties | undefined = isReduced
+    ? undefined
+    : ({ "--hero-stage-h": `${desktopHeightDvh}dvh` } as CSSProperties);
+
   return (
     <section
       id="goals"
       data-theme="night"
       ref={sectionRef}
+      style={sectionStyle}
       className={`relative bg-night-950 text-ink-light ${
-        isReduced ? "md:min-h-0" : "md:min-h-[210dvh]"
+        isReduced ? "min-h-0" : "min-h-[var(--hero-stage-h)]"
       }`}
     >
-      {/* DESKTOP / TABLET STICKY OBSERVATORY STAGE */}
+      {/* UNIFIED STICKY OBSERVATORY STAGE (MOBILE, TABLET, DESKTOP) */}
       <div
-        className={`hidden md:block ${
+        ref={stickyStageRef}
+        className={
           isReduced
-            ? "md:relative md:overflow-hidden"
-            : "md:sticky md:top-0 md:h-[100dvh] md:overflow-hidden"
-        }`}
+            ? "relative overflow-hidden"
+            : "sticky top-0 h-[100dvh] overflow-hidden"
+        }
       >
         {/* Drifting multi-depth cosmic starfield */}
         <div
@@ -327,7 +822,7 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
           />
         </div>
 
-        {/* STAGE 1 BLOCK (normal-flow min-h-[680px] under reduced-motion; full sticky 100dvh otherwise) */}
+        {/* SLIDE 1 BLOCK (normal-flow min-h-[680px] under reduced-motion; full sticky 100dvh otherwise) */}
         <div
           className={
             isReduced
@@ -335,22 +830,23 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
               : "relative h-full w-full"
           }
         >
-          {/* PIXEL-LOCKED CENTRAL ECLIPSE + RADIALLY MASKED CORONA (Matches WebGL 220px/180px disc) */}
+          {/* PIXEL-LOCKED CENTRAL ECLIPSE + CORONA (Slide 1 -> Slide 2 Horizon -> Slide 3 Background) */}
           <div
             ref={discWrapRef}
-            className={`pointer-events-none absolute top-1/2 left-1/2 z-20 -translate-x-1/2 -translate-y-1/2 will-change-transform ${
-              discReady
-                ? isReduced
-                  ? "opacity-100"
-                  : "opacity-100 transition-opacity duration-1000 ease-in-out"
-                : "opacity-0"
-            }`}
+            className="pointer-events-none absolute top-1/2 left-1/2 z-6 -translate-x-1/2 -translate-y-1/2 will-change-transform"
           >
-            <div className="relative flex h-[220px] w-[220px] items-center justify-center">
-              {/* Soft radial solar corona blended smoothly with pure-black margins */}
+            <div
+              className={`relative flex h-[132px] w-[132px] items-center justify-center md:h-[180px] md:w-[180px] lg:h-[220px] lg:w-[220px] ${
+                discReady
+                  ? isReduced
+                    ? "opacity-100"
+                    : "opacity-100 transition-opacity duration-1000 ease-in-out"
+                  : "opacity-0"
+              }`}
+            >
               <div
-                className="pointer-events-none absolute flex items-center justify-center mix-blend-screen"
-                style={{ width: 647, height: 647 }}
+                ref={coronaWrapRef}
+                className="pointer-events-none absolute flex h-[388px] w-[388px] items-center justify-center mix-blend-screen will-change-[opacity] md:h-[529px] md:w-[529px] lg:h-[647px] lg:w-[647px]"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -361,8 +857,7 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
                 />
               </div>
 
-              {/* Crisp CAI Moon Disc with Nano Banana medallion */}
-              <div className="moon-rim-disk relative z-10 flex h-[220px] w-[220px] items-center justify-center overflow-hidden rounded-full border border-gold-400/35 bg-night-950">
+              <div className="moon-rim-disk relative z-10 flex h-[132px] w-[132px] items-center justify-center overflow-hidden rounded-full border border-gold-400/35 bg-night-950 md:h-[180px] md:w-[180px] lg:h-[220px] lg:w-[220px]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/brand/cai-eclipse-emblem.webp"
@@ -373,51 +868,59 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
             </div>
           </div>
 
-          {/* STAGE 1: CIRCULAR ORBIT TEXT */}
-          <div
-            ref={orbitRingRef}
-            className="pointer-events-none absolute top-1/2 left-1/2 z-30 -translate-x-1/2 -translate-y-1/2 will-change-transform"
-          >
-            <motion.div
-              initial={{ scale: 1.55, opacity: 0, rotate: -28 }}
-              animate={
-                uiRevealed
-                  ? { scale: 1, opacity: 1, rotate: 0 }
-                  : { scale: 1.55, opacity: 0, rotate: -28 }
-              }
-              transition={isReduced ? { duration: 0 } : { duration: 2.0, ease: EASE_OUT }}
-              className="relative h-[380px] w-[380px] lg:h-[420px] lg:w-[420px]"
-            >
-              <CircularOrbitText text="CENTRE FOR ARTIFICIAL INTELLIGENCE · CHRIST LAVASA · " />
-            </motion.div>
+          {/* SUBTLE BACKGROUND ORBITAL BOUNDARY RING (accompanies CAI logo in background of Slide 3) */}
+          {!isReduced && hasTunnel && (
+            <div
+              ref={portalRingRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-1/2 z-5 h-[132px] w-[132px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-gold-400/35 opacity-0 will-change-transform md:h-[180px] md:w-[180px] lg:h-[220px] lg:w-[220px]"
+            />
+          )}
+
+          {/* SLIDE 1: CIRCULAR ORBIT TEXT */}
+          <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center">
+            <div ref={orbitRingRef} className="will-change-transform">
+              <motion.div
+                initial={{ scale: 1.55, opacity: 0, rotate: -28 }}
+                animate={
+                  uiRevealed
+                    ? { scale: 1, opacity: 1, rotate: 0 }
+                    : { scale: 1.55, opacity: 0, rotate: -28 }
+                }
+                transition={isReduced ? { duration: 0 } : { duration: 2.0, ease: EASE_OUT }}
+                className="relative h-[248px] w-[248px] md:h-[310px] md:w-[310px] lg:h-[420px] lg:w-[420px]"
+              >
+                <CircularOrbitText text="CENTRE FOR ARTIFICIAL INTELLIGENCE · CHRIST LAVASA · " />
+              </motion.div>
+            </div>
           </div>
 
-          {/* STAGE 1: STRUCTURED 3-BAND OVERLAY */}
+          {/* SLIDE 1: STRUCTURED 3-BAND OVERLAY */}
           <div
             className={`relative z-35 mx-auto flex flex-1 w-full max-w-[1260px] flex-col justify-between px-6 lg:px-14 ${
               isReduced ? "pt-16 pb-6" : "h-full pt-20 pb-8"
             } ${stage1Hidden ? "pointer-events-none" : ""}`}
           >
-            {/* Top band: accessible semantic Title + institutional kicker */}
-            <motion.div
-              initial={{ opacity: 0, y: -12 }}
-              animate={
-                uiRevealed && !stage1Hidden ? { opacity: 1, y: 0 } : { opacity: 0, y: -12 }
-              }
-              transition={isReduced ? { duration: 0 } : { duration: 0.45, ease: EASE_OUT }}
-              className="pointer-events-none text-center"
+            <div
+              ref={stage1TitleRef}
+              className="pointer-events-none text-center will-change-transform"
             >
-              <p className="text-[11px] font-medium tracking-[0.22em] text-gold-400 uppercase">
-                {SITE_INFO.university}
-              </p>
-              <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink-light lg:text-[1.75rem]">
-                {SITE_INFO.name}
-              </h1>
-            </motion.div>
+              <motion.div
+                initial={{ opacity: 0, y: -12 }}
+                animate={uiRevealed ? { opacity: 1, y: 0 } : { opacity: 0, y: -12 }}
+                transition={isReduced ? { duration: 0 } : { duration: 0.45, ease: EASE_OUT }}
+              >
+                <p className="text-[11px] font-medium tracking-[0.22em] text-gold-400 uppercase">
+                  {SITE_INFO.university}
+                </p>
+                <h1 className="mt-1 text-2xl font-bold tracking-tight text-ink-light lg:text-[1.75rem]">
+                  {SITE_INFO.name}
+                </h1>
+              </motion.div>
+            </div>
 
-            {/* Middle band: symmetric photo-wipe flanking wings */}
-            <div className="flex flex-1 items-center justify-between">
-              <div ref={leftWingRef} className="w-[180px] lg:w-[210px]">
+            <div className="hidden flex-1 items-center justify-between md:flex">
+              <div ref={leftWingRef} className="w-[152px] lg:w-[210px]">
                 <div className="flex flex-col">
                   {LEFT_WINGS.map((item, idx) => (
                     <motion.div
@@ -440,7 +943,7 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
                 </div>
               </div>
 
-              <div ref={rightWingRef} className="w-[180px] lg:w-[210px]">
+              <div ref={rightWingRef} className="w-[152px] lg:w-[210px]">
                 <div className="flex flex-col">
                   {RIGHT_WINGS.map((item, idx) => (
                     <motion.div
@@ -464,7 +967,6 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
               </div>
             </div>
 
-            {/* Bottom band: coordinate tag, primary CTA & scroll cue */}
             <div ref={bottomDockRef} className="flex flex-col items-center gap-2.5 text-center">
               <motion.p
                 initial={{ opacity: 0, y: 12 }}
@@ -504,15 +1006,18 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
           </div>
         </div>
 
-        {/* STAGE 2 BLOCK (normal-flow stacked under reduced-motion; overlaid sticky otherwise) */}
-        <div className={isReduced ? "md:relative md:border-t md:border-ink-light/12 md:py-16" : "contents"}>
-          {/* STAGE 2: TOP OBSERVATORY MANIFESTO ROW (SCRAMBLED REVEAL) */}
+        {/* SLIDE 2 BLOCK: STRATEGIC PILLARS & ORBITAL HORIZON */}
+        <div
+          className={
+            isReduced ? "md:relative md:border-t md:border-ink-light/12 md:py-16" : "contents"
+          }
+        >
           <div
             ref={stage2TopRef}
-            className={`mx-auto flex max-w-[1260px] items-start justify-between gap-8 px-6 lg:px-14 ${
+            className={`mx-auto flex max-w-[1260px] flex-col items-start justify-between gap-4 px-5 md:flex-row md:gap-8 lg:px-14 ${
               isReduced
-                ? "md:static md:opacity-100"
-                : "absolute inset-x-0 top-24 z-35 opacity-0"
+                ? "static opacity-100"
+                : "absolute inset-x-0 top-20 z-35 opacity-0 md:top-24"
             } ${stage2Visible ? "pointer-events-auto" : "pointer-events-none"}`}
           >
             <div className="max-w-lg">
@@ -520,9 +1025,9 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
                 as="h2"
                 play={stage2Visible}
                 text={"Transforming university education\nthrough responsible AI."}
-                className="text-2xl font-bold leading-[1.08] tracking-tight text-ink-light sm:text-3xl lg:text-[2.25rem]"
+                className="text-xl font-bold leading-[1.08] tracking-tight text-ink-light sm:text-2xl lg:text-[2.25rem]"
               />
-              <p className="mt-2.5 max-w-[46ch] text-xs leading-relaxed text-ink-light-muted sm:text-sm">
+              <p className="mt-2 max-w-[46ch] text-xs leading-relaxed text-ink-light-muted sm:text-sm">
                 Five strategic pillars guiding mentorship, student chapters, and campus outreach at
                 Block 4. Inspect any orbital node below.
               </p>
@@ -535,14 +1040,13 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
             </div>
           </div>
 
-          {/* STAGE 2: DASHED ORBITAL ARC & 5 PULSING '+' PILLAR HOTSPOTS */}
           <div
             ref={horizonArcRef}
             style={isReduced ? undefined : { top: "calc(50% + 44vh)" }}
             className={`${
               isReduced
-                ? "md:relative md:top-0 md:left-0 md:z-40 md:mx-auto md:mt-14 md:h-[360px] md:w-[650px] md:translate-x-0 md:translate-y-0 md:overflow-visible md:opacity-100"
-                : "absolute left-1/2 z-40 h-[650px] w-[650px] -translate-x-1/2 -translate-y-1/2 opacity-0"
+                ? "relative top-0 left-0 z-40 mx-auto mt-14 h-[280px] w-[330px] translate-x-0 translate-y-0 overflow-visible opacity-100 sm:w-[420px] md:h-[360px] md:w-[520px] lg:w-[650px]"
+                : "absolute left-1/2 z-40 h-[330px] w-[330px] -translate-x-1/2 -translate-y-1/2 opacity-0 sm:h-[420px] sm:w-[420px] md:h-[520px] md:w-[520px] lg:h-[650px] lg:w-[650px]"
             } ${stage2Visible ? "pointer-events-auto" : "pointer-events-none"}`}
           >
             <div
@@ -592,7 +1096,6 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
                     }`}
                   >
                     <div className="relative flex flex-col items-center">
-                      {/* Label tag above node */}
                       <span
                         className={`mb-2 font-mono text-[11px] font-medium whitespace-nowrap transition-colors ${
                           isOpen ? "text-gold-400" : "text-ink-light/85"
@@ -629,11 +1132,10 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
                         />
                       </button>
 
-                      {/* Popover card above orbital node */}
                       <div
                         role="region"
                         aria-hidden={!isOpen}
-                        className={`pointer-events-none absolute bottom-full mb-5 w-72 rounded-[2px] border border-ink-light/18 bg-night-900/95 p-5 text-left shadow-2xl backdrop-blur-md transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${popoverPosition} ${
+                        className={`pointer-events-none absolute bottom-full mb-4 w-[min(80vw,240px)] rounded-[2px] border border-ink-light/18 bg-night-900/95 p-3.5 text-left shadow-2xl backdrop-blur-md transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] md:mb-5 md:w-60 md:p-4 lg:w-72 lg:p-5 ${popoverPosition} ${
                           isOpen
                             ? "pointer-events-auto translate-y-0 scale-100 opacity-100"
                             : "translate-y-2 scale-95 opacity-0"
@@ -652,123 +1154,270 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
             </div>
           </div>
         </div>
-      </div>
 
-      {/* MOBILE (< 768px): CLEAN VERTICAL OBSERVATORY STACK */}
-      <div className="overflow-hidden px-4 pt-24 pb-16 md:hidden">
-        <div className="text-center">
-          <p className="text-[11px] font-medium tracking-[0.18em] text-gold-400 uppercase">
-            {SITE_INFO.university}
-          </p>
-          <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-ink-light">
-            {SITE_INFO.name}
-          </h1>
-        </div>
-
-        {/* Centered Mobile Eclipse Disc + Circular Ring */}
-        <div className="relative mx-auto my-8 flex h-[280px] w-[280px] items-center justify-center">
-          <div
-            className="pointer-events-none absolute flex items-center justify-center mix-blend-screen"
-            style={{ width: 420, height: 420 }}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/visuals/eclipse-corona.webp"
-              alt=""
+        {/* SLIDE 3: ARRANGED 3D EVENT SHOWCASE + "MANY MORE" ZOOM PORTAL (FULL MOTION) */}
+        {!isReduced && hasTunnel && (
+          <>
+            <div
+              ref={tunnelGlowRef}
               aria-hidden="true"
-              className="eclipse-corona-motion eclipse-corona-mask h-full w-full object-cover"
+              className="pointer-events-none absolute top-1/2 left-1/2 z-8 h-[680px] w-[680px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0 will-change-transform"
+              style={{
+                background:
+                  "radial-gradient(circle, rgba(226,193,116,0.18) 0%, rgba(46,111,183,0.12) 38%, rgba(0,0,28,0) 72%)",
+              }}
             />
-          </div>
 
-          <div className="pointer-events-none absolute inset-0">
-            <CircularOrbitText text="CENTRE FOR ARTIFICIAL INTELLIGENCE · CHRIST LAVASA · " />
-          </div>
-
-          <div className="moon-rim-disk relative z-10 flex h-[180px] w-[180px] items-center justify-center overflow-hidden rounded-full border border-gold-400/35 bg-night-950">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/brand/cai-eclipse-emblem.webp"
-              alt="Centre for Artificial Intelligence official emblem"
-              className="h-full w-full rounded-full object-cover"
-            />
-          </div>
-        </div>
-
-        <p className="text-center font-mono text-[11px] tracking-[0.2em] text-gold-400">
-          [ CHRIST LAVASA · BLOCK 4 ]
-        </p>
-
-        <div className="mt-6 flex flex-col items-center gap-3">
-          <Button href="/register" variant="primary" tone="night" className="w-full justify-center">
-            Join CAI Lavasa
-            <ArrowUpRight size={14} weight="bold" />
-          </Button>
-          <a
-            href={`mailto:${SITE_INFO.email}`}
-            className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-light-muted hover:text-gold-400"
-          >
-            <EnvelopeSimple size={14} weight="bold" />
-            {SITE_INFO.email}
-          </a>
-        </div>
-
-        {/* 2x3 Mobile Quick Links */}
-        <div className="mt-8 grid grid-cols-2 border-b border-ink-light/14">
-          {[...LEFT_WINGS, ...RIGHT_WINGS].map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="border-t border-ink-light/14 px-2 py-3 text-center text-xs font-semibold tracking-[0.06em] text-ink-light/90 uppercase transition-colors hover:text-gold-400"
+            <div
+              ref={tunnelHeaderRef}
+              className="pointer-events-none absolute top-1/2 left-1/2 z-24 flex w-full max-w-md -translate-x-1/2 -translate-y-1/2 flex-col items-center px-6 text-center opacity-0 will-change-transform"
             >
-              {item.title}
-            </Link>
-          ))}
-        </div>
+              <h2 className="text-3xl font-bold leading-[1.05] tracking-tight text-ink-light drop-shadow-[0_4px_24px_rgba(0,0,28,0.85)] sm:text-4xl lg:text-[2.6rem]">
+                Hosted Events &amp; Field Moments
+              </h2>
+              <p className="mt-3 max-w-[38ch] text-xs leading-relaxed text-ink-light-muted sm:text-sm">
+                Documentary frames from VidyalAI school outreach, workshops, and CAI Lavasa
+                sessions.
+              </p>
+              <div className={stage === 3 ? "pointer-events-auto mt-5" : "pointer-events-none mt-5"}>
+                <Button href="#events" variant="secondary" tone="night">
+                  Open Full Gallery
+                  <ArrowUpRight size={14} weight="bold" />
+                </Button>
+              </div>
+            </div>
 
-        {/* Mobile Strategic Pillars Accordion */}
-        <div className="mt-12 border-t border-ink-light/12 pt-8">
-          <ScrambleText
-            as="h2"
-            play={isReduced ? true : undefined}
-            text="Transforming university education through responsible AI."
-            className="text-2xl font-bold leading-snug tracking-tight text-ink-light"
-          />
-          <div className="mt-5 space-y-2.5">
-            {pillars.map((goal) => {
-              const open = mobileOpenId === goal.id;
-              return (
+            {photos.map((photo, idx) => (
+              <div
+                key={photo.id}
+                ref={(el) => {
+                  photoCardRefs.current[idx] = el;
+                }}
+                style={{ opacity: 0, visibility: "hidden", zIndex: 1 }}
+                className="pointer-events-none absolute top-1/2 left-1/2 will-change-transform"
+              >
                 <button
-                  key={goal.id}
                   type="button"
-                  onClick={() => setMobileOpenId(open ? null : goal.id)}
-                  className={`w-full rounded-[2px] border p-4 text-left transition-colors ${
-                    open
-                      ? "border-gold-500 bg-night-900"
-                      : "border-ink-light/14 bg-night-950"
-                  }`}
+                  onClick={(e) => {
+                    lastTriggerRef.current = e.currentTarget;
+                    setLightboxIdx(idx);
+                  }}
+                  aria-label={`View photograph ${idx + 1}: ${photo.caption}`}
+                  className="group relative block aspect-[4/3] w-[128px] cursor-pointer overflow-hidden rounded-[6px] border border-ink-light/18 bg-night-900 shadow-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 sm:w-[155px] md:w-[175px] lg:w-[265px]"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs text-gold-400">{goal.code}</span>
-                    <CaretDown
-                      size={14}
-                      weight="bold"
-                      className={`text-ink-light-muted transition-transform ${
-                        open ? "rotate-180 text-gold-400" : ""
-                      }`}
-                    />
-                  </div>
-                  <p className="mt-1 text-sm font-semibold text-ink-light">{goal.title}</p>
-                  {open && (
-                    <p className="mt-2 text-xs leading-relaxed text-ink-light-muted">
-                      {goal.summary}
-                    </p>
-                  )}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={photo.src}
+                    alt={photo.caption}
+                    loading={idx < 8 ? "eager" : "lazy"}
+                    decoding="async"
+                    className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                  />
+                  <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-night-950/90 via-night-950/45 to-transparent px-3 pt-6 pb-2 text-left text-[11px] leading-snug text-ink-light opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                    {photo.caption}
+                  </span>
                 </button>
-              );
-            })}
+              </div>
+            ))}
+
+            {/* OUT TRANSITION: "MANY MORE" Typography Zoom Portal into Daylight Slide 4 */}
+            <div
+              ref={manyMoreLayerRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-55 overflow-hidden bg-day-50 opacity-0 will-change-transform"
+            >
+              {/* Daylight destination revealed through the cutout letters */}
+              <div className="absolute inset-0 flex items-center justify-center bg-day-50 px-6 text-center">
+                <p className="font-mono text-xs tracking-[0.22em] text-ink-dark/70 uppercase">
+                  Block 4 Innovation Centre · CHRIST Lavasa
+                </p>
+              </div>
+
+              {/* Knockout SVG mask zooming open through "MANY MORE" */}
+              <div
+                ref={manyMoreMaskRef}
+                className="absolute inset-0 origin-center will-change-transform"
+              >
+                <svg
+                  viewBox="0 0 1440 900"
+                  preserveAspectRatio="xMidYMid slice"
+                  className="h-full w-full"
+                >
+                  <defs>
+                    <mask id="cai-many-more-mask">
+                      <rect width="1440" height="900" fill="white" />
+                      <text
+                        x="720"
+                        y="390"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fill="black"
+                        style={{
+                          fontSize: 156,
+                          fontWeight: 900,
+                          letterSpacing: "-0.04em",
+                        }}
+                      >
+                        MANY
+                      </text>
+                      <text
+                        x="720"
+                        y="530"
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fill="black"
+                        style={{
+                          fontSize: 156,
+                          fontWeight: 900,
+                          letterSpacing: "-0.04em",
+                        }}
+                      >
+                        MORE
+                      </text>
+                    </mask>
+                  </defs>
+                  <rect
+                    width="1440"
+                    height="900"
+                    className="fill-night-950"
+                    mask="url(#cai-many-more-mask)"
+                  />
+                </svg>
+              </div>
+
+              {/* Soft Daylight bloom expanding from inside the text for a zero-seam handoff */}
+              <div
+                ref={manyMoreBloomRef}
+                className="pointer-events-none absolute top-1/2 left-1/2 h-44 w-44 -translate-x-1/2 -translate-y-1/2 rounded-full bg-day-50 opacity-0 will-change-transform"
+              />
+            </div>
+          </>
+        )}
+
+        {/* REDUCED-MOTION STATIC SLIDE 3 PHOTO GRID (NORMAL FLOW, NO SCROLL TRAP) */}
+        {isReduced && hasTunnel && (
+          <div className="md:relative md:border-t md:border-ink-light/12 md:px-6 md:py-16 lg:px-14">
+            <div className="mx-auto max-w-[1260px]">
+              <div className="flex items-end justify-between gap-4">
+                <div>
+                  <h2 className="text-3xl font-bold tracking-tight text-ink-light">
+                    Hosted Events &amp; Field Moments
+                  </h2>
+                  <p className="mt-2 max-w-[54ch] text-sm text-ink-light-muted">
+                    Documentary frames from VidyalAI school outreach, workshops, and CAI Lavasa
+                    sessions.
+                  </p>
+                </div>
+                <Button href="#events" variant="secondary" tone="night">
+                  Open Full Gallery
+                </Button>
+              </div>
+              <div className="mt-8 grid grid-cols-3 gap-4 lg:grid-cols-4">
+                {photos.map((photo, idx) => (
+                  <button
+                    key={photo.id}
+                    type="button"
+                    onClick={(e) => {
+                      lastTriggerRef.current = e.currentTarget;
+                      setLightboxIdx(idx);
+                    }}
+                    aria-label={`View photograph ${idx + 1}: ${photo.caption}`}
+                    className="group relative aspect-[4/3] cursor-pointer overflow-hidden rounded-[6px] border border-ink-light/16 bg-night-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={photo.src}
+                      alt={photo.caption}
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+              <p className="mt-10 text-center text-sm font-semibold tracking-[0.22em] text-gold-400 uppercase">
+                And many more
+              </p>
+            </div>
           </div>
-        </div>
+        )}
       </div>
+
+      {/* LIGHTBOX MODAL FOR TUNNEL PHOTOGRAPHS */}
+      <AnimatePresence>
+        {activePhoto && lightboxIdx !== null && (
+          <motion.div
+            key="hero-tunnel-lightbox"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.24, ease: EASE_OUT }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Event photograph viewer"
+            onClick={closeLightbox}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-night-950/92 p-4 backdrop-blur-md sm:p-8"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 8 }}
+              transition={{ duration: 0.28, ease: EASE_OUT }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative flex max-h-[90dvh] w-full max-w-5xl flex-col items-center"
+            >
+              <div className="mb-3 flex w-full items-center justify-between font-mono text-xs text-ink-light-muted">
+                <span>
+                  {activePhoto.eventTitle || "VidyalAI Outreach"} · {lightboxIdx + 1} /{" "}
+                  {photos.length}
+                </span>
+                <button
+                  ref={closeBtnRef}
+                  type="button"
+                  onClick={closeLightbox}
+                  aria-label="Close photograph viewer"
+                  className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[2px] border border-ink-light/25 text-ink-light hover:border-gold-400 hover:text-gold-400"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="relative flex w-full items-center justify-center overflow-hidden rounded-[2px] bg-night-900">
+                <AnimatePresence mode="wait">
+                  <motion.img
+                    key={activePhoto.id}
+                    src={activePhoto.src}
+                    alt={activePhoto.caption}
+                    initial={isReduced ? false : { opacity: 0, scale: 0.985 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={isReduced ? undefined : { opacity: 0 }}
+                    transition={{ duration: 0.22, ease: EASE_OUT }}
+                    className="max-h-[72dvh] w-auto object-contain"
+                  />
+                </AnimatePresence>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLightboxIdx((lightboxIdx - 1 + photos.length) % photos.length)
+                  }
+                  aria-label="Previous photograph"
+                  className="absolute left-3 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[2px] bg-night-950/80 text-ink-light transition-colors hover:bg-gold-500 hover:text-night-950"
+                >
+                  <ArrowLeft size={18} weight="bold" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLightboxIdx((lightboxIdx + 1) % photos.length)}
+                  aria-label="Next photograph"
+                  className="absolute right-3 inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-[2px] bg-night-950/80 text-ink-light transition-colors hover:bg-gold-500 hover:text-night-950"
+                >
+                  <ArrowRight size={18} weight="bold" />
+                </button>
+              </div>
+
+              <p className="mt-4 text-center text-sm text-ink-light">{activePhoto.caption}</p>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

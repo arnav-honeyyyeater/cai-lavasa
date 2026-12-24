@@ -46,6 +46,10 @@ export function HomeClient({
 
   const handleComplete = useCallback(() => {
     setPreloaderDone(true);
+    if (!window.location.hash) {
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+      window.dispatchEvent(new Event("cai-scroll-top"));
+    }
   }, []);
 
   const handleReplay = useCallback(() => {
@@ -57,6 +61,13 @@ export function HomeClient({
   }, []);
 
   useEffect(() => {
+    if ("scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
+    if (!window.location.hash) {
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+      window.dispatchEvent(new Event("cai-scroll-top"));
+    }
     if (new URLSearchParams(window.location.search).get("replay") === "1") {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       handleReplay();
@@ -70,8 +81,8 @@ export function HomeClient({
       <SiteHeader defaultTheme="night" transparentOnTop syncWithIntro />
       <ScrollProgressRail />
       <main>
-        {/* Act I: Seamless Eclipse Intro -> Totality Hero -> 5 Orbital Pillars */}
-        <HeroOrbGoals goals={goals} preloaderDone={preloaderDone} />
+        {/* Act I: Seamless Eclipse Intro -> Totality Hero -> Event Tunnel -> 5 Orbital Pillars */}
+        <HeroOrbGoals goals={goals} photos={photos} preloaderDone={preloaderDone} />
 
         {/* Act I -> Act II Horizon Dome Transition */}
         <KineticManifesto />

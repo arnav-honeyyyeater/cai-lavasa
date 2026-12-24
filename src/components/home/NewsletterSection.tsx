@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ArrowUpRight, CheckCircle, PaperPlaneTilt } from "@phosphor-icons/react";
 import { KineticText } from "@/components/motion/KineticText";
 import { ScrollReveal } from "@/components/motion/ScrollReveal";
@@ -10,6 +12,8 @@ import { Section } from "@/components/ui/Section";
 import { Button } from "@/components/ui/Button";
 import { SITE_INFO } from "@/content/site";
 import { EASE_OUT } from "@/lib/intro-phase";
+
+gsap.registerPlugin(ScrollTrigger);
 
 export interface PublicIssue {
   id: string;
@@ -29,6 +33,257 @@ interface NewsletterSectionProps {
   showIssues?: boolean;
   showMembershipCard?: boolean;
   showBrowseLink?: boolean;
+}
+
+function MembershipWrapCard({ isReduced }: { isReduced: boolean }) {
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const wrap1Ref = useRef<HTMLDivElement | null>(null);
+  const wrap2Ref = useRef<HTMLDivElement | null>(null);
+  const wrap3Ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card || isReduced) return;
+
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: card,
+          start: "top 95%",
+          end: "top 65%",
+          scrub: 1.35,
+          invalidateOnRefresh: true,
+        },
+      });
+
+      if (wrap1Ref.current) {
+        tl.fromTo(
+          wrap1Ref.current,
+          { scaleX: 1 },
+          { scaleX: 0, duration: 0.55, ease: "power2.inOut" },
+          0
+        );
+      }
+      if (wrap2Ref.current) {
+        tl.fromTo(
+          wrap2Ref.current,
+          { scaleX: 1 },
+          { scaleX: 0, duration: 0.56, ease: "power2.inOut" },
+          0.16
+        );
+      }
+      if (wrap3Ref.current) {
+        tl.fromTo(
+          wrap3Ref.current,
+          { scaleX: 1 },
+          { scaleX: 0, duration: 0.56, ease: "power2.inOut" },
+          0.32
+        );
+      }
+    }, card);
+
+    return () => ctx.revert();
+  }, [isReduced]);
+
+  return (
+    <div
+      ref={cardRef}
+      className="rounded-[2px] border border-night-950/15 bg-night-950 p-7 text-ink-light"
+    >
+      <div className="relative overflow-hidden">
+        <p className="font-mono text-xs tracking-[0.08em] text-gold-400 uppercase">
+          Membership &amp; Dispatches
+        </p>
+        <h2 className="mt-2 text-2xl font-bold leading-snug text-ink-light">
+          Join the Centre for AI
+        </h2>
+        {!isReduced && (
+          <div
+            ref={wrap1Ref}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-20 origin-right border-r border-gold-400/60 bg-night-950 will-change-transform"
+          />
+        )}
+      </div>
+
+      <div className="relative mt-2 overflow-hidden">
+        <p className="text-sm leading-relaxed text-ink-light-muted">
+          Register for one of our seven student committees. Screening updates are sent from{" "}
+          {SITE_INFO.email}.
+        </p>
+        {!isReduced && (
+          <div
+            ref={wrap2Ref}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-20 origin-right border-r border-gold-400/60 bg-night-950 will-change-transform"
+          />
+        )}
+      </div>
+
+      <div className="relative mt-5 overflow-hidden">
+        <Button href="/register" variant="primary" tone="night">
+          Register as member
+          <ArrowUpRight size={14} weight="bold" />
+        </Button>
+        {!isReduced && (
+          <div
+            ref={wrap3Ref}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-20 origin-right border-r border-gold-400/60 bg-night-950 will-change-transform"
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function IssueWrapCard({
+  issue,
+  index,
+  isReduced,
+}: {
+  issue: PublicIssue;
+  index: number;
+  isReduced: boolean;
+}) {
+  const cardRef = useRef<HTMLElement | null>(null);
+  const wrap1Ref = useRef<HTMLDivElement | null>(null);
+  const wrap2Ref = useRef<HTMLDivElement | null>(null);
+  const wrap3Ref = useRef<HTMLDivElement | null>(null);
+  const wrap4Ref = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card || isReduced) return;
+
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: card,
+          start: `top ${95 - (index % 2) * 2}%`,
+          end: `top ${65 - (index % 2) * 2}%`,
+          scrub: 1.35,
+          invalidateOnRefresh: true,
+        },
+      });
+
+      if (wrap1Ref.current) {
+        tl.fromTo(
+          wrap1Ref.current,
+          { scaleX: 1 },
+          { scaleX: 0, duration: 0.55, ease: "power2.inOut" },
+          0
+        );
+      }
+      if (wrap2Ref.current) {
+        tl.fromTo(
+          wrap2Ref.current,
+          { scaleX: 1 },
+          { scaleX: 0, duration: 0.56, ease: "power2.inOut" },
+          0.12
+        );
+      }
+      if (wrap3Ref.current) {
+        tl.fromTo(
+          wrap3Ref.current,
+          { scaleX: 1 },
+          { scaleX: 0, duration: 0.58, ease: "power2.inOut" },
+          0.24
+        );
+      }
+      if (wrap4Ref.current) {
+        tl.fromTo(
+          wrap4Ref.current,
+          { scaleX: 1 },
+          { scaleX: 0, duration: 0.6, ease: "power2.inOut" },
+          0.36
+        );
+      }
+    }, card);
+
+    return () => ctx.revert();
+  }, [index, isReduced]);
+
+  return (
+    <article
+      ref={cardRef}
+      className="btn-sweep group rounded-[2px] border border-ink-dark/12 bg-day-white p-6 transition-colors hover:border-night-950/40"
+    >
+      <div className="relative z-10 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-ink-dark-muted">
+          <span className="font-semibold text-gold-700">{issue.issueLabel}</span>
+          <span>
+            {new Date(issue.publishedAt).toLocaleDateString("en-IN", {
+              month: "short",
+              year: "numeric",
+            })}
+          </span>
+        </div>
+        {!isReduced && (
+          <div
+            ref={wrap1Ref}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-20 origin-right bg-night-950 will-change-transform"
+          />
+        )}
+      </div>
+
+      <div className="relative z-10 mt-2.5 overflow-hidden">
+        <h3 className="text-xl font-bold text-ink-dark">{issue.title}</h3>
+        {!isReduced && (
+          <div
+            ref={wrap2Ref}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-20 origin-right bg-night-950 will-change-transform"
+          />
+        )}
+      </div>
+
+      <div className="relative z-10 mt-2 overflow-hidden">
+        <p className="text-sm leading-relaxed text-ink-dark-muted">{issue.excerpt}</p>
+        {!isReduced && (
+          <div
+            ref={wrap3Ref}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-20 origin-right bg-night-950 will-change-transform"
+          />
+        )}
+      </div>
+
+      <div className="relative z-10 mt-5 overflow-hidden">
+        <div className="flex items-center gap-6">
+          <Link
+            href={`/newsletter/${issue.slug}`}
+            className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-cobalt-500 hover:underline"
+          >
+            Read full issue
+            <ArrowUpRight
+              size={14}
+              weight="bold"
+              className="transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+            />
+          </Link>
+          {issue.pdfUrl && (
+            <a
+              href={issue.pdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-mono text-xs text-ink-dark-muted hover:text-ink-dark"
+            >
+              Download PDF
+            </a>
+          )}
+        </div>
+        {!isReduced && (
+          <div
+            ref={wrap4Ref}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-20 origin-right bg-night-950 will-change-transform"
+          />
+        )}
+      </div>
+    </article>
+  );
 }
 
 export function NewsletterSection({
@@ -181,30 +436,8 @@ export function NewsletterSection({
     <Section id="newsletter" theme="day" surface="raised" className="border-t border-ink-dark/10">
       <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
         <div className="space-y-8 lg:col-span-5">
-          {showMembershipCard && (
-            <ScrollReveal variant="rise">
-              <div className="rounded-[2px] border border-night-950/15 bg-night-950 p-7 text-ink-light">
-                <p className="font-mono text-xs tracking-[0.08em] text-gold-400 uppercase">
-                  Membership & Dispatches
-                </p>
-                <h2 className="mt-2 text-2xl font-bold leading-snug text-ink-light">
-                  Join the Centre for AI
-                </h2>
-                <p className="mt-2 text-sm leading-relaxed text-ink-light-muted">
-                  Register for one of our seven student committees. Screening updates are sent from{" "}
-                  {SITE_INFO.email}.
-                </p>
-                <div className="mt-5">
-                  <Button href="/register" variant="primary" tone="night">
-                    Register as member
-                    <ArrowUpRight size={14} weight="bold" />
-                  </Button>
-                </div>
-              </div>
-            </ScrollReveal>
-          )}
+          {showMembershipCard && <MembershipWrapCard isReduced={isReduced} />}
 
-          {/* Newsletter Signup Form */}
           <ScrollReveal variant="rise" delay={showMembershipCard ? 0.1 : 0}>
             <div>
               <KineticText
@@ -240,48 +473,7 @@ export function NewsletterSection({
               </div>
             ) : (
               issues.map((issue, idx) => (
-                <ScrollReveal key={issue.id} variant="rise" delay={idx * 0.08}>
-                  <article className="btn-sweep group rounded-[2px] border border-ink-dark/12 bg-day-white p-6 transition-colors hover:border-night-950/40">
-                    <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-ink-dark-muted">
-                      <span className="font-semibold text-gold-700">{issue.issueLabel}</span>
-                      <span>
-                        {new Date(issue.publishedAt).toLocaleDateString("en-IN", {
-                          month: "short",
-                          year: "numeric",
-                        })}
-                      </span>
-                    </div>
-                    <h3 className="relative z-10 mt-2.5 text-xl font-bold text-ink-dark">
-                      {issue.title}
-                    </h3>
-                    <p className="relative z-10 mt-2 text-sm leading-relaxed text-ink-dark-muted">
-                      {issue.excerpt}
-                    </p>
-                    <div className="relative z-10 mt-5 flex items-center gap-6">
-                      <Link
-                        href={`/newsletter/${issue.slug}`}
-                        className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-cobalt-500 hover:underline"
-                      >
-                        Read full issue
-                        <ArrowUpRight
-                          size={14}
-                          weight="bold"
-                          className="transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                        />
-                      </Link>
-                      {issue.pdfUrl && (
-                        <a
-                          href={issue.pdfUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-mono text-xs text-ink-dark-muted hover:text-ink-dark"
-                        >
-                          Download PDF
-                        </a>
-                      )}
-                    </div>
-                  </article>
-                </ScrollReveal>
+                <IssueWrapCard key={issue.id} issue={issue} index={idx} isReduced={isReduced} />
               ))
             )}
           </div>

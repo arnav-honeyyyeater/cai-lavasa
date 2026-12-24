@@ -12,6 +12,33 @@ import {
 } from "@/db/schema";
 import { maybeTriggerBackgroundInstagramSync } from "@/lib/instagram-sync";
 
+const DEFAULT_MEMBER_PORTRAITS_BY_NAME: Record<string, string | null> = {
+  "Arnav Sharma": "/team/member-10.jpg",
+  "Vedant Singh": "/team/member-9.jpg",
+  Devarsh: "/team/member-5.jpg",
+  "Shreyansh Patel": "/team/member-4.jpg",
+  "Sambhrant Thapak": "/team/member-2.jpg",
+  "Catherine Alan": "/team/member-3.jpg",
+  Avika: "/team/member-8.jpg",
+  "Durgesh Singh": "/team/member-6.jpg",
+  Madhav: "/team/member-1.jpg",
+  "Aditya Verma": "/team/member-7.jpg",
+  "Salindra Sapam": null,
+  "Soham Ghosh": null,
+};
+
+function resolveMemberPortrait(
+  fullName: string,
+  colorObjectId: string | null,
+  staticColorPath: string | null
+): string | null {
+  if (colorObjectId) return mediaUrl(colorObjectId, null);
+  if (Object.prototype.hasOwnProperty.call(DEFAULT_MEMBER_PORTRAITS_BY_NAME, fullName)) {
+    return DEFAULT_MEMBER_PORTRAITS_BY_NAME[fullName];
+  }
+  return mediaUrl(null, staticColorPath);
+}
+
 export function mediaUrl(objectId: string | null, staticPath: string | null): string | null {
   if (objectId) return `/api/media/${objectId}`;
   return staticPath || null;
@@ -28,7 +55,7 @@ export async function getPublicHomeData() {
       .select()
       .from(newsItems)
       .where(eq(newsItems.published, true))
-      .orderBy(asc(newsItems.sortOrder), desc(newsItems.publishedAt))
+      .orderBy(desc(newsItems.publishedAt), asc(newsItems.sortOrder))
       .limit(9),
     db
       .select()
@@ -145,7 +172,7 @@ export async function getPublicHomeData() {
         department: m.department,
         bio: m.bio ?? "",
         sketchUrl: mediaUrl(m.sketchObjectId, m.staticSketchPath),
-        colorUrl: mediaUrl(m.colorObjectId, m.staticColorPath),
+        colorUrl: resolveMemberPortrait(m.fullName, m.colorObjectId, m.staticColorPath),
         linkedinUrl: m.linkedinUrl,
       })),
     teamPreview: members.map((m) => {
@@ -159,7 +186,7 @@ export async function getPublicHomeData() {
         committeeCode: c?.code ?? null,
         committeeName: c?.name ?? null,
         bio: m.bio ?? "",
-        colorUrl: mediaUrl(m.colorObjectId, m.staticColorPath),
+        colorUrl: resolveMemberPortrait(m.fullName, m.colorObjectId, m.staticColorPath),
         linkedinUrl: m.linkedinUrl,
       };
     }),
@@ -196,7 +223,7 @@ export async function getPublicTeamData() {
         bio: m.bio ?? "",
         isFacultySpotlight: m.isFacultySpotlight,
         sketchUrl: mediaUrl(m.sketchObjectId, m.staticSketchPath),
-        colorUrl: mediaUrl(m.colorObjectId, m.staticColorPath),
+        colorUrl: resolveMemberPortrait(m.fullName, m.colorObjectId, m.staticColorPath),
         linkedinUrl: m.linkedinUrl,
       };
     }),

@@ -52,6 +52,9 @@ export function KineticText({
             trigger: el,
             start: "top 92%",
             once: true,
+            fastScrollEnd: true,
+            onLeave: () => gsap.set(words, { yPercent: 0 }),
+            onEnterBack: () => gsap.set(words, { yPercent: 0 }),
           },
         }
       );
