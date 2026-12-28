@@ -12,6 +12,7 @@ import {
   type PublicPhoto,
 } from "@/components/home/EventGallerySection";
 import { CommitteesSection, type PublicCommittee } from "@/components/home/CommitteesSection";
+import { FeaturedAiToolsSection } from "@/components/home/FeaturedAiToolsSection";
 import { FallingNewsSection, type PublicNewsItem } from "@/components/home/FallingNewsSection";
 import { FacultySketchSection, type FacultyMember } from "@/components/home/FacultySketchSection";
 import { TeamPreviewSection } from "@/components/home/TeamPreviewSection";
@@ -90,6 +91,7 @@ export function HomeClient({
         {/* Act II: Daylight Institutional Chapters */}
         <CommitteesSection committees={committees} />
         <EventGallerySection photos={photos} events={events} />
+        <FeaturedAiToolsSection />
         <FallingNewsSection items={news} />
         <FacultySketchSection faculty={facultySpotlight} />
         <TeamPreviewSection members={teamPreview} />
