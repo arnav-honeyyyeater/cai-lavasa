@@ -3,7 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { attendanceRecords, attendanceSessions } from "@/db/schema";
-import { csvEscape, getClientIp, requireApiRole, writeAuditLog } from "@/lib/security";
+import { csvEscape, getClientIp, isValidUuid, requireApiRole, writeAuditLog } from "@/lib/security";
 
 const recordItemSchema = z.object({
   memberName: z.string().trim().min(2).max(120),
@@ -25,6 +25,9 @@ export async function GET(
   if ("error" in auth) return auth.error;
 
   const { id } = await context.params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid attendance session ID." }, { status: 400 });
+  }
   const db = getDb();
 
   const [session] = await db
@@ -77,6 +80,9 @@ export async function POST(
   if ("error" in auth) return auth.error;
 
   const { id } = await context.params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid attendance session ID." }, { status: 400 });
+  }
   const parsed = bulkSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json(

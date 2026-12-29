@@ -10,6 +10,7 @@ import {
   sanitizeExternalUrl,
   writeAuditLog,
 } from "@/lib/security";
+import { verifyPublicMediaId } from "@/lib/media-guard";
 
 const createMemberSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
@@ -46,6 +47,11 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
+
+  const colorErr = await verifyPublicMediaId(parsed.data.colorObjectId, "image");
+  if (colorErr) return NextResponse.json({ error: colorErr }, { status: 400 });
+  const sketchErr = await verifyPublicMediaId(parsed.data.sketchObjectId, "image");
+  if (sketchErr) return NextResponse.json({ error: sketchErr }, { status: 400 });
 
   const db = getDb();
   let resolvedDepartment = parsed.data.department;

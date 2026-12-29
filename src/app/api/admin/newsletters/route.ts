@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { ensureInitialized } from "@/db/seed";
 import { newsletterIssues } from "@/db/schema";
 import { getClientIp, requireApiRole, writeAuditLog } from "@/lib/security";
+import { verifyPublicMediaId } from "@/lib/media-guard";
 
 const createIssueSchema = z.object({
   issueLabel: z.string().trim().min(2).max(40),
@@ -49,6 +50,9 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
+
+  const pdfErr = await verifyPublicMediaId(parsed.data.pdfObjectId, "pdf");
+  if (pdfErr) return NextResponse.json({ error: pdfErr }, { status: 400 });
 
   const db = getDb();
   const [created] = await db

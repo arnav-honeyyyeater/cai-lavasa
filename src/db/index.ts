@@ -107,6 +107,7 @@ CREATE TABLE IF NOT EXISTS news_items (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   title TEXT NOT NULL,
   summary TEXT NOT NULL,
+  body_markdown TEXT,
   category TEXT NOT NULL DEFAULT 'Campus',
   source_label TEXT NOT NULL DEFAULT 'CAI Lavasa',
   source_type TEXT NOT NULL DEFAULT 'manual',
@@ -121,6 +122,7 @@ CREATE TABLE IF NOT EXISTS news_items (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE news_items ADD COLUMN IF NOT EXISTS body_markdown TEXT;
 ALTER TABLE news_items ADD COLUMN IF NOT EXISTS source_type TEXT NOT NULL DEFAULT 'manual';
 ALTER TABLE news_items ADD COLUMN IF NOT EXISTS instagram_post_id TEXT;
 ALTER TABLE news_items ADD COLUMN IF NOT EXISTS static_cover_path TEXT;
@@ -162,14 +164,92 @@ CREATE UNIQUE INDEX IF NOT EXISTS newsletter_subscribers_email_lower ON newslett
 
 CREATE TABLE IF NOT EXISTS events (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT UNIQUE,
   title TEXT NOT NULL,
+  event_type TEXT NOT NULL DEFAULT 'workshop',
   event_date DATE,
+  start_time TEXT,
+  end_time TEXT,
   venue TEXT,
   summary TEXT NOT NULL,
+  committee_id UUID REFERENCES committees(id) ON DELETE SET NULL,
+  rsvp_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  max_capacity INTEGER,
+  recap_markdown TEXT,
+  slides_url TEXT,
+  cover_object_id UUID REFERENCES media_objects(id) ON DELETE SET NULL,
+  static_cover_path TEXT,
   published BOOLEAN NOT NULL DEFAULT FALSE,
   created_by UUID REFERENCES admin_users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE events ADD COLUMN IF NOT EXISTS slug TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS event_type TEXT NOT NULL DEFAULT 'workshop';
+ALTER TABLE events ADD COLUMN IF NOT EXISTS start_time TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS end_time TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS committee_id UUID REFERENCES committees(id) ON DELETE SET NULL;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS rsvp_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS max_capacity INTEGER;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS recap_markdown TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS slides_url TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS cover_object_id UUID REFERENCES media_objects(id) ON DELETE SET NULL;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS static_cover_path TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+CREATE UNIQUE INDEX IF NOT EXISTS events_slug_unique ON events (slug);
+
+CREATE TABLE IF NOT EXISTS event_rsvps (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id UUID NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  register_number TEXT NOT NULL DEFAULT '',
+  department TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'confirmed',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+CREATE UNIQUE INDEX IF NOT EXISTS event_rsvps_event_email_uniq ON event_rsvps (event_id, LOWER(email));
+
+CREATE TABLE IF NOT EXISTS projects (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  problem_statement TEXT NOT NULL,
+  committee_id UUID REFERENCES committees(id) ON DELETE SET NULL,
+  builders JSONB NOT NULL DEFAULT '[]'::jsonb,
+  tech_stack JSONB NOT NULL DEFAULT '[]'::jsonb,
+  status TEXT NOT NULL DEFAULT 'active',
+  github_url TEXT,
+  demo_url TEXT,
+  cover_object_id UUID REFERENCES media_objects(id) ON DELETE SET NULL,
+  static_cover_path TEXT,
+  featured BOOLEAN NOT NULL DEFAULT FALSE,
+  published BOOLEAN NOT NULL DEFAULT TRUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_by UUID REFERENCES admin_users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS projects_pub_idx ON projects (published, sort_order);
+CREATE INDEX IF NOT EXISTS projects_committee_idx ON projects (committee_id);
+
+CREATE TABLE IF NOT EXISTS department_playbooks (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT NOT NULL UNIQUE,
+  department TEXT NOT NULL,
+  title TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  recommended_tool_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+  starter_prompts JSONB NOT NULL DEFAULT '[]'::jsonb,
+  verification_checklist JSONB NOT NULL DEFAULT '[]'::jsonb,
+  published BOOLEAN NOT NULL DEFAULT TRUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_by UUID REFERENCES admin_users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS department_playbooks_pub_idx ON department_playbooks (published, sort_order);
 
 CREATE TABLE IF NOT EXISTS event_photos (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -209,13 +289,18 @@ CREATE TABLE IF NOT EXISTS attendance_sessions (
   session_date DATE NOT NULL,
   category TEXT NOT NULL DEFAULT 'Meeting',
   notes TEXT,
+  is_daily BOOLEAN NOT NULL DEFAULT FALSE,
   created_by UUID REFERENCES admin_users(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE attendance_sessions ADD COLUMN IF NOT EXISTS is_daily BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE UNIQUE INDEX IF NOT EXISTS attendance_daily_date_uniq
+  ON attendance_sessions (session_date) WHERE is_daily = TRUE;
 
 CREATE TABLE IF NOT EXISTS attendance_records (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   session_id UUID NOT NULL REFERENCES attendance_sessions(id) ON DELETE CASCADE,
+  team_member_id UUID REFERENCES team_members(id) ON DELETE SET NULL,
   member_name TEXT NOT NULL,
   register_number TEXT NOT NULL DEFAULT '',
   department TEXT NOT NULL DEFAULT '',
@@ -224,8 +309,23 @@ CREATE TABLE IF NOT EXISTS attendance_records (
   marked_by UUID REFERENCES admin_users(id) ON DELETE SET NULL,
   marked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS team_member_id UUID REFERENCES team_members(id) ON DELETE SET NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS attendance_session_member_uniq
   ON attendance_records (session_id, register_number, member_name);
+
+CREATE TABLE IF NOT EXISTS registration_settings (
+  id TEXT PRIMARY KEY,
+  is_open BOOLEAN NOT NULL DEFAULT TRUE,
+  cycle_label TEXT NOT NULL DEFAULT 'Membership Intake',
+  interview_date DATE,
+  interview_time TEXT,
+  interview_venue TEXT NOT NULL DEFAULT 'Block 4, First Floor, Innovation Centre, CHRIST Pune Lavasa',
+  instructions TEXT,
+  closed_message TEXT NOT NULL DEFAULT 'Student membership registrations are currently closed. Subscribe to our newsletter for the next intake announcement.',
+  published_at TIMESTAMPTZ,
+  updated_by UUID REFERENCES admin_users(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 CREATE TABLE IF NOT EXISTS member_registrations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -238,11 +338,21 @@ CREATE TABLE IF NOT EXISTS member_registrations (
   preferred_committee_id UUID REFERENCES committees(id) ON DELETE SET NULL,
   answers JSONB NOT NULL DEFAULT '{}'::jsonb,
   status TEXT NOT NULL DEFAULT 'pending',
+  interview_date DATE,
+  interview_time TEXT,
+  interview_venue TEXT,
   confirmation_email_status TEXT NOT NULL DEFAULT 'queued',
+  confirmation_email_error TEXT,
+  confirmation_email_sent_at TIMESTAMPTZ,
   reviewed_by UUID REFERENCES admin_users(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE member_registrations ADD COLUMN IF NOT EXISTS interview_date DATE;
+ALTER TABLE member_registrations ADD COLUMN IF NOT EXISTS interview_time TEXT;
+ALTER TABLE member_registrations ADD COLUMN IF NOT EXISTS interview_venue TEXT;
+ALTER TABLE member_registrations ADD COLUMN IF NOT EXISTS confirmation_email_error TEXT;
+ALTER TABLE member_registrations ADD COLUMN IF NOT EXISTS confirmation_email_sent_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS member_reg_email_idx ON member_registrations (LOWER(email));
 CREATE INDEX IF NOT EXISTS member_reg_status_idx ON member_registrations (status, created_at);
 `;

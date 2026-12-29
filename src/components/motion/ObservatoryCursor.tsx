@@ -1,18 +1,23 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 
 /**
  * 1:1 ported dual-layer difference observatory cursor (divulgacion.trioeclipses.es):
- * - Mounted globally on desktop fine-pointer devices only
+ * - Mounted globally on desktop fine-pointer devices only (disabled on /admin routes)
  * - Smooth 0.18 lerp outer ring + instant inner 6px dot, mixed in difference mode
  */
 export function ObservatoryCursor() {
+  const pathname = usePathname();
+  const isAdminRoute = pathname.startsWith("/admin");
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const dotRef = useRef<HTMLSpanElement | null>(null);
   const ringRef = useRef<HTMLSpanElement | null>(null);
 
   useEffect(() => {
+    if (isAdminRoute) return;
+
     const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const wrap = wrapRef.current;
@@ -49,7 +54,9 @@ export function ObservatoryCursor() {
 
     const onOver = (e: PointerEvent) => {
       const el = e.target as HTMLElement | null;
-      const interactive = Boolean(el?.closest('a, button, [role="button"], [data-cursor]'));
+      const interactive =
+        Boolean(el?.closest('a, button, [role="button"], [data-cursor]')) &&
+        !el?.closest('input, textarea, select, [role="dialog"] button');
       wrap.dataset.hover = interactive ? "true" : "false";
     };
 
@@ -67,7 +74,9 @@ export function ObservatoryCursor() {
       document.removeEventListener("pointerover", onOver);
       document.documentElement.removeEventListener("pointerleave", onLeave);
     };
-  }, []);
+  }, [isAdminRoute]);
+
+  if (isAdminRoute) return null;
 
   return (
     <div

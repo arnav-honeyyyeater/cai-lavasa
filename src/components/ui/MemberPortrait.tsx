@@ -31,6 +31,11 @@ export function MemberPortrait({
   }
 
   const spec = constellationFromName(fullName);
+  const nameTokens = fullName
+    .trim()
+    .split(/[\s,]+/)
+    .filter((w) => w.length > 0 && !/^(dr\.?|prof\.?)$/i.test(w));
+  const disambiguator = nameTokens.length > 1 ? nameTokens[nameTokens.length - 1] : nameTokens[0] ?? "";
 
   return (
     <div
@@ -101,6 +106,11 @@ export function MemberPortrait({
         <span className="font-sans text-4xl font-bold tracking-[0.12em] text-ink-light/90 select-none">
           {spec.initials}
         </span>
+        {disambiguator && (
+          <span className="mt-1 font-mono text-[10px] tracking-[0.14em] text-ink-light-muted/85 uppercase select-none">
+            {disambiguator}
+          </span>
+        )}
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import { ArrowUpRight, EnvelopeSimple, InstagramLogo, Sparkle } from "@phosphor-icons/react";
@@ -9,17 +9,26 @@ import { SITE_INFO } from "@/content/site";
 export function SiteFooter({ onReplayEclipse }: { onReplayEclipse?: () => void }) {
   const footerRef = useRef<HTMLElement | null>(null);
   const reduced = useReducedMotion();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMounted(true);
+  }, []);
+  const isReduced = mounted && Boolean(reduced);
   const { scrollYProgress } = useScroll({
     target: footerRef,
     offset: ["start end", "end end"],
   });
-  const wordmarkY = useTransform(scrollYProgress, [0, 1], reduced ? [0, 0] : [-24, 12]);
+  const wordmarkY = useTransform(scrollYProgress, [0, 1], isReduced ? [0, 0] : [-24, 12]);
+
+  const replayBtnClass =
+    "btn-sweep group mt-2 inline-flex cursor-pointer items-center gap-2 rounded-[2px] border border-ink-light/20 px-4 py-2 font-mono text-xs text-ink-light/90 transition-colors hover:border-gold-400 hover:text-gold-400";
 
   return (
     <footer
       ref={footerRef}
       data-theme="night"
-      className="overflow-hidden border-t border-ink-light/10 bg-night-950 pt-16 pb-10 text-ink-light"
+      className="overflow-hidden border-t border-ink-light/10 bg-night-950 pt-12 pb-8 text-ink-light sm:pt-16 sm:pb-10"
     >
       <div className="mx-auto max-w-[1320px] px-4 sm:px-8">
         <div className="grid grid-cols-1 gap-10 border-b border-ink-light/12 pb-12 md:grid-cols-12">
@@ -60,13 +69,28 @@ export function SiteFooter({ onReplayEclipse }: { onReplayEclipse?: () => void }
                 </Link>
               </li>
               <li>
+                <Link href="/projects" className="hover:text-gold-400">
+                  Student Builds &amp; Projects
+                </Link>
+              </li>
+              <li>
+                <Link href="/events" className="hover:text-gold-400">
+                  Workshops &amp; Events
+                </Link>
+              </li>
+              <li>
                 <Link href="/news" className="hover:text-gold-400">
-                  News & Dispatches
+                  News &amp; Dispatches
                 </Link>
               </li>
               <li>
                 <Link href="/#events" className="hover:text-gold-400">
                   Field Notes Gallery
+                </Link>
+              </li>
+              <li>
+                <Link href="/tools" className="hover:text-gold-400">
+                  AI Tools Atlas
                 </Link>
               </li>
               <li>
@@ -122,11 +146,11 @@ export function SiteFooter({ onReplayEclipse }: { onReplayEclipse?: () => void }
                 CHRIST Bangalore Centre for AI
                 <ArrowUpRight size={14} weight="bold" />
               </a>
-              {onReplayEclipse && (
+              {onReplayEclipse ? (
                 <button
                   type="button"
                   onClick={onReplayEclipse}
-                  className="btn-sweep group mt-2 inline-flex cursor-pointer items-center gap-2 rounded-[2px] border border-ink-light/20 px-4 py-2 font-mono text-xs text-ink-light/90 transition-colors hover:border-gold-400 hover:text-gold-400"
+                  className={replayBtnClass}
                 >
                   <Sparkle
                     size={14}
@@ -135,6 +159,15 @@ export function SiteFooter({ onReplayEclipse }: { onReplayEclipse?: () => void }
                   />
                   <span className="relative z-10">Replay eclipse intro</span>
                 </button>
+              ) : (
+                <Link href="/?replay=1" className={replayBtnClass}>
+                  <Sparkle
+                    size={14}
+                    weight="fill"
+                    className="relative z-10 transition-transform duration-500 group-hover:rotate-90"
+                  />
+                  <span className="relative z-10">Replay eclipse intro</span>
+                </Link>
               )}
             </div>
           </div>
@@ -144,7 +177,7 @@ export function SiteFooter({ onReplayEclipse }: { onReplayEclipse?: () => void }
           <motion.p
             style={{ y: wordmarkY }}
             aria-hidden="true"
-            className="select-none text-[14vw] font-extrabold leading-[0.86] tracking-tight text-ink-light/[0.07] uppercase sm:text-[10.5vw]"
+            className="select-none text-[12vw] font-extrabold leading-[0.86] tracking-tight text-ink-light/[0.07] uppercase sm:text-[10vw]"
           >
             CAI LAVASA
           </motion.p>

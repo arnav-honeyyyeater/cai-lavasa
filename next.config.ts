@@ -40,10 +40,27 @@ const nextConfig: NextConfig = {
   },
   serverExternalPackages: ["pg", "@electric-sql/pglite"],
   async headers() {
+    const adminNoStoreHeaders = [
+      { key: "Cache-Control", value: "no-store, no-cache, must-revalidate, private" },
+      { key: "Pragma", value: "no-cache" },
+      { key: "X-Robots-Tag", value: "noindex, nofollow" },
+    ];
     return [
       {
         source: "/(.*)",
         headers: securityHeaders,
+      },
+      {
+        source: "/admin/:path*",
+        headers: adminNoStoreHeaders,
+      },
+      {
+        source: "/api/admin/:path*",
+        headers: adminNoStoreHeaders,
+      },
+      {
+        source: "/api/auth/:path*",
+        headers: adminNoStoreHeaders,
       },
     ];
   },

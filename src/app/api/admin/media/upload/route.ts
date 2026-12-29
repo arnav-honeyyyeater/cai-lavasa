@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { mediaObjects } from "@/db/schema";
-import { putObject, type StorageBucket } from "@/lib/storage";
+import { MAX_UPLOAD_BYTES, putObject, type StorageBucket } from "@/lib/storage";
 import { getClientIp, requireApiRole, writeAuditLog } from "@/lib/security";
 
 export async function POST(req: NextRequest) {
@@ -19,6 +19,12 @@ export async function POST(req: NextRequest) {
 
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "File field is required." }, { status: 400 });
+  }
+  if (file.size === 0 || file.size > MAX_UPLOAD_BYTES) {
+    return NextResponse.json(
+      { error: "File must be between 1 byte and 25 MB." },
+      { status: 400 }
+    );
   }
 
   const bucket: StorageBucket =

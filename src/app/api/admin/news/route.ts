@@ -10,10 +10,12 @@ import {
   sanitizeExternalUrl,
   writeAuditLog,
 } from "@/lib/security";
+import { verifyPublicMediaId } from "@/lib/media-guard";
 
 const createNewsSchema = z.object({
   title: z.string().trim().min(4).max(160),
   summary: z.string().trim().min(10).max(500),
+  bodyMarkdown: z.string().trim().max(25000).optional().nullable(),
   category: z.string().trim().min(2).max(40).default("Campus"),
   sourceLabel: z.string().trim().min(2).max(60).default("CAI Lavasa"),
   externalUrl: z.string().trim().max(400).optional().nullable(),
@@ -48,12 +50,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const coverErr = await verifyPublicMediaId(parsed.data.coverObjectId, "image");
+  if (coverErr) return NextResponse.json({ error: coverErr }, { status: 400 });
+
   const db = getDb();
   const [created] = await db
     .insert(newsItems)
     .values({
       title: parsed.data.title,
       summary: parsed.data.summary,
+      bodyMarkdown: parsed.data.bodyMarkdown?.trim() || null,
       category: parsed.data.category,
       sourceLabel: parsed.data.sourceLabel,
       externalUrl: sanitizeExternalUrl(parsed.data.externalUrl),

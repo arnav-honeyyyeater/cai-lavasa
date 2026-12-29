@@ -14,6 +14,8 @@ export default async function HomePage() {
       issues={data.issues}
       photos={data.photos}
       events={data.events}
+      upcomingEvents={data.upcomingEvents}
+      featuredProjects={data.featuredProjects}
       facultySpotlight={data.facultySpotlight}
       teamPreview={data.teamPreview}
     />

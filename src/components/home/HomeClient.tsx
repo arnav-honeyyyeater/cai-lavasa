@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { EclipsePreloader } from "@/components/home/EclipsePreloader";
 import { HeroOrbGoals, type HeroGoal } from "@/components/home/HeroOrbGoals";
+import { AskCaiPromptBar } from "@/components/ask/AskCaiPromptBar";
 import { KineticManifesto } from "@/components/home/KineticManifesto";
 import {
   EventGallerySection,
@@ -12,12 +13,15 @@ import {
   type PublicPhoto,
 } from "@/components/home/EventGallerySection";
 import { CommitteesSection, type PublicCommittee } from "@/components/home/CommitteesSection";
+import { ProjectsSpotlightSection } from "@/components/home/ProjectsSpotlightSection";
+import { UpcomingSessionsBand } from "@/components/home/UpcomingSessionsBand";
+import { FeaturedAiToolsSection } from "@/components/home/FeaturedAiToolsSection";
 import { FallingNewsSection, type PublicNewsItem } from "@/components/home/FallingNewsSection";
 import { FacultySketchSection, type FacultyMember } from "@/components/home/FacultySketchSection";
 import { TeamPreviewSection } from "@/components/home/TeamPreviewSection";
 import { NewsletterSection, type PublicIssue } from "@/components/home/NewsletterSection";
-import { ScrollProgressRail } from "@/components/motion/ScrollProgressRail";
 import type { TeamCardMember } from "@/components/team/CadillacTeamGrid";
+import type { PublicEventDetail, PublicProjectItem } from "@/lib/public-data";
 import { resetIntroPhase } from "@/lib/intro-phase";
 
 interface HomeClientProps {
@@ -27,6 +31,8 @@ interface HomeClientProps {
   issues: PublicIssue[];
   photos: PublicPhoto[];
   events: PublicEventInfo[];
+  upcomingEvents: PublicEventDetail[];
+  featuredProjects: PublicProjectItem[];
   facultySpotlight: FacultyMember[];
   teamPreview: TeamCardMember[];
 }
@@ -38,6 +44,8 @@ export function HomeClient({
   issues,
   photos,
   events,
+  upcomingEvents,
+  featuredProjects,
   facultySpotlight,
   teamPreview,
 }: HomeClientProps) {
@@ -46,6 +54,10 @@ export function HomeClient({
 
   const handleComplete = useCallback(() => {
     setPreloaderDone(true);
+    if (!window.location.hash && window.scrollY > 2) {
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+      window.dispatchEvent(new Event("cai-scroll-top"));
+    }
   }, []);
 
   const handleReplay = useCallback(() => {
@@ -56,27 +68,52 @@ export function HomeClient({
     window.dispatchEvent(new Event("cai-scroll-top"));
   }, []);
 
+  useEffect(() => {
+    if ("scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
+    if (!window.location.hash && window.scrollY > 2) {
+      window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+      window.dispatchEvent(new Event("cai-scroll-top"));
+    }
+    if (new URLSearchParams(window.location.search).get("replay") === "1") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      handleReplay();
+      window.history.replaceState(null, "", "/");
+    }
+  }, [handleReplay]);
+
   return (
     <>
       <EclipsePreloader key={replayKey} onComplete={handleComplete} />
       <SiteHeader defaultTheme="night" transparentOnTop syncWithIntro />
-      <ScrollProgressRail />
-      <main>
-        {/* Act I: Seamless Eclipse Intro -> Totality Hero -> 5 Orbital Pillars */}
-        <HeroOrbGoals goals={goals} preloaderDone={preloaderDone} />
+      <div
+        data-rubberband=""
+        className="bg-night-950"
+      >
+        <main>
+          {/* Act I: Seamless Eclipse Intro -> Totality Hero -> 5 Orbital Pillars */}
+          <HeroOrbGoals goals={goals} photos={photos} preloaderDone={preloaderDone} />
 
-        {/* Act I -> Act II Horizon Dome Transition */}
-        <KineticManifesto />
+          {/* Ask CAI Observatory Prompt Bar */}
+          <AskCaiPromptBar />
 
-        {/* Act II: Daylight Institutional Chapters */}
-        <CommitteesSection committees={committees} />
-        <EventGallerySection photos={photos} events={events} />
-        <FallingNewsSection items={news} />
-        <FacultySketchSection faculty={facultySpotlight} />
-        <TeamPreviewSection members={teamPreview} />
-        <NewsletterSection issues={issues} />
-      </main>
-      <SiteFooter onReplayEclipse={handleReplay} />
+          {/* Act I -> Act II Horizon Dome Transition */}
+          <KineticManifesto />
+
+          {/* Act II: Daylight Institutional Chapters */}
+          <CommitteesSection committees={committees} />
+          <ProjectsSpotlightSection projects={featuredProjects} />
+          <UpcomingSessionsBand events={upcomingEvents} />
+          <EventGallerySection photos={photos} events={events} />
+          <FeaturedAiToolsSection />
+          <FallingNewsSection items={news} />
+          <FacultySketchSection faculty={facultySpotlight} />
+          <TeamPreviewSection members={teamPreview} />
+          <NewsletterSection issues={issues} />
+        </main>
+        <SiteFooter onReplayEclipse={handleReplay} />
+      </div>
     </>
   );
 }

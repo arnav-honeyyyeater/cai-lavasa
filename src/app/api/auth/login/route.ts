@@ -7,6 +7,7 @@ import { adminUsers } from "@/db/schema";
 import {
   cookieOptions,
   createSession,
+  pruneExpiredSessions,
   SESSION_COOKIE_NAME,
   verifyPassword,
 } from "@/lib/auth";
@@ -38,8 +39,13 @@ export async function POST(req: NextRequest) {
   const ip = getClientIp(req);
   const username = parsed.data.username.toLowerCase();
   const rateKey = `login:${ip}:${username}`;
+  const userRateKey = `login-user:${username}`;
 
-  if (await isRateLimited(rateKey, 5, 15)) {
+  // Lock out both per-IP+username and globally per username to blunt X-Forwarded-For spoofing
+  if (
+    (await isRateLimited(rateKey, 5, 15)) ||
+    (await isRateLimited(userRateKey, 15, 15))
+  ) {
     return NextResponse.json(
       { error: "Too many failed login attempts. Try again in 15 minutes." },
       { status: 429 }
@@ -54,7 +60,7 @@ export async function POST(req: NextRequest) {
   const user = rows[0];
 
   if (!user || !user.isActive || !verifyPassword(parsed.data.password, user.passwordHash)) {
-    await recordAttempt(rateKey, false);
+    await Promise.all([recordAttempt(rateKey, false), recordAttempt(userRateKey, false)]);
     await writeAuditLog({
       action: "auth.login_failed",
       entityType: "admin_user",
@@ -66,6 +72,7 @@ export async function POST(req: NextRequest) {
   }
 
   await recordAttempt(rateKey, true);
+  void pruneExpiredSessions().catch(() => undefined);
   const { token, expiresAt } = await createSession({
     userId: user.id,
     ipAddress: ip,

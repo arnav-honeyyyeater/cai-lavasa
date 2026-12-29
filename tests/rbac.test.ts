@@ -6,6 +6,9 @@ import { runSeed } from "@/db/seed";
 import { adminUsers } from "@/db/schema";
 import { createSession, SESSION_COOKIE_NAME } from "@/lib/auth";
 import { POST as createNews } from "@/app/api/admin/news/route";
+import { POST as createProject } from "@/app/api/admin/projects/route";
+import { POST as createEvent } from "@/app/api/admin/events/route";
+import { POST as createPlaybook } from "@/app/api/admin/playbooks/route";
 import {
   GET as getAttendance,
   POST as createSessionRoute,
@@ -111,6 +114,44 @@ describe("PostgreSQL RBAC enforcement across /api/admin/*", () => {
       })
     );
     expect(forbiddenTeam.status).toBe(403);
+
+    const forbiddenProject = await createProject(
+      makeReq("http://localhost:3000/api/admin/projects", {
+        method: "POST",
+        token: tokens.newsletter,
+        body: {
+          title: "Blocked Newsletter Project",
+          summary: "Newsletter role cannot write projects.",
+          problemStatement: "RBAC check for project creation.",
+        },
+      })
+    );
+    expect(forbiddenProject.status).toBe(403);
+
+    const forbiddenEvent = await createEvent(
+      makeReq("http://localhost:3000/api/admin/events", {
+        method: "POST",
+        token: tokens.newsletter,
+        body: {
+          title: "Blocked Newsletter Event",
+          summary: "Newsletter role cannot write events.",
+        },
+      })
+    );
+    expect(forbiddenEvent.status).toBe(403);
+
+    const okPlaybook = await createPlaybook(
+      makeReq("http://localhost:3000/api/admin/playbooks", {
+        method: "POST",
+        token: tokens.newsletter,
+        body: {
+          department: "RBAC Test Dept",
+          title: "Newsletter Role Playbook",
+          summary: "Newsletter role is permitted to manage departmental playbooks.",
+        },
+      })
+    );
+    expect(okPlaybook.status).toBe(201);
   });
 
   it("allows root full access and records immutable audit logs", async () => {

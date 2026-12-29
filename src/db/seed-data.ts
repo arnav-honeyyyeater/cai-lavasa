@@ -138,6 +138,11 @@ export const SEED_NEWS = [
     title: "Qwen4: The Next Step in Open-Weight AI",
     summary:
       "Exploring Qwen4-35B-A3B, an open-weight Mixture of Experts multimodal model with 3B active parameters and a 1M-token context window.",
+    bodyMarkdown: [
+      "Open-weight Mixture of Experts models are reshaping what student chapters can run and evaluate on campus workstations without relying solely on closed APIs.",
+      "With only 3B active parameters per forward pass out of 35B total weights, Qwen4-35B-A3B brings responsive local inference alongside native multimodal comprehension and a 1M-token context window.",
+      "Inside the NPU Research & Development track at CAI Lavasa, student fellows are benchmarking quantized variants for long-context academic synthesis, syllabus Q&A, and reproducible campus tooling.",
+    ].join("\n\n"),
     category: "AI Updates",
     sourceLabel: "@cai.christlavasa",
     sourceType: "instagram",
@@ -152,6 +157,11 @@ export const SEED_NEWS = [
     title: "Amazon Ergo: A Smarter Way to Work with AI",
     summary:
       "A closer look at how AI streamlines daily workflows, reduces repetitive tasks, and supports practical learning across campus.",
+    bodyMarkdown: [
+      "Practical AI adoption begins with automating repetitive coordination so students and researchers can focus on critical thinking, synthesis, and verification.",
+      "This dispatch highlights structured workspace automation patterns covered in CAI Lavasa's student workshops, emphasizing clear human review checkpoints before publishing or submitting academic work.",
+      "Explore the departmental workflows directory under /tools to compare prompt patterns and ethical verification checklists across Law, Data Science, Commerce, and Humanities.",
+    ].join("\n\n"),
     category: "AI Updates",
     sourceLabel: "@cai.christlavasa",
     sourceType: "instagram",
@@ -166,6 +176,11 @@ export const SEED_NEWS = [
     title: "Interactive Hands-On Session on Agentic AI for Law Students",
     summary:
       "The Centre for AI conducted an interactive hands-on session on Agentic AI for 5th-year Law students, exploring autonomous AI systems.",
+    bodyMarkdown: [
+      "On 29 November 2026, CAI Lavasa partnered with 5th-year School of Law students for a practical workshop on agentic workflows in legal research and statutory synthesis.",
+      "Rather than treating AI outputs as authoritative citations, participants built multi-step verification pipelines: decomposing a legal query, retrieving primary case texts, and cross-checking every generated reference against original judgments.",
+      "The session also examined accountability boundaries, client confidentiality, and why human legal reasoning remains non-negotiable in high-stakes drafting.",
+    ].join("\n\n"),
     category: "Workshop",
     sourceLabel: "@cai.christlavasa",
     sourceType: "instagram",
@@ -180,6 +195,11 @@ export const SEED_NEWS = [
     title: "A New Vision, A New Beginning: Centre for AI Launches Journey",
     summary:
       "Celebrating innovation, welcoming new minds, and embracing interdisciplinary possibilities at CHRIST Pune Lavasa.",
+    bodyMarkdown: [
+      "The Centre for Artificial Intelligence at CHRIST (Deemed to be University), Pune Lavasa brings together seven specialized student committees under the Block 4 Innovation Centre.",
+      "From Text-to-Image editorial media (T2I) and NPU Applied R&D to Newsletter (NLG), Documentation (RAG), Finance (FIN), General Operations (AGI), and Event Planning (EVT), every chapter connects technical curiosity with institutional service.",
+      "Students from every school on campus are invited to attend open workshops, propose research builds, or apply during membership intake cycles.",
+    ].join("\n\n"),
     category: "Campus",
     sourceLabel: "@cai.christlavasa",
     sourceType: "instagram",
@@ -194,6 +214,11 @@ export const SEED_NEWS = [
     title: "VidyalAI Outreach Completes Two-Day Coimbatore School Drive",
     summary:
       "CAI Lavasa student mentors reached full-hall school cohorts with interactive demonstrations on practical, ethical AI literacy.",
+    bodyMarkdown: [
+      "Across 26 and 27 November 2026, the VidyalAI outreach contingent from CAI Lavasa visited partner school auditoriums and classrooms in Coimbatore.",
+      "Presenters guided students through live demonstrations of responsible prompting, critical fact-checking against hallucinations, and safe digital habits, followed by one-to-one mentoring in the aisles and campus courtyard.",
+      "Full documentary photography from the two-day drive is archived in the Field Notes gallery and linked to the Coimbatore Outreach session record.",
+    ].join("\n\n"),
     category: "Outreach",
     sourceLabel: "CAI Lavasa",
     sourceType: "manual",
@@ -208,6 +233,11 @@ export const SEED_NEWS = [
     title: "CHRIST Pune Lavasa Declares 2025-26 Theme: AI Integration in Education",
     summary:
       "Inaugurated on 10 October 2025 with InclusiAI'25 Ideathon and departmental AI student chapters at Block 4 Innovation Centre.",
+    bodyMarkdown: [
+      "CHRIST (Deemed to be University), Pune Lavasa officially inaugurated the Centre for Artificial Intelligence on 10 October 2025 alongside the university-wide theme AI Integration in Education.",
+      "The launch featured the InclusiAI'25 Ideathon finale, faculty addresses from the School of Sciences, and the chartering of interdisciplinary student working groups.",
+      "Guided by the university ethos of Excellence and Service, the Centre continues to host hands-on sessions, open-source engineering sprints, and responsible AI dialogues across campus.",
+    ].join("\n\n"),
     category: "Campus",
     sourceLabel: "CHRIST Lavasa",
     sourceType: "manual",
@@ -260,7 +290,7 @@ export const SEED_TEAM = [
     isFacultySpotlight: true,
     staticSketchPath: "/faculty/vandana-yadav-sketch.jpg",
     staticColorPath: "/faculty/vandana-yadav-color.jpg",
-    linkedinUrl: "https://lavasa.christuniversity.in/computer-science/faculty-profile/MTA1Nzg=/NTA0",
+    linkedinUrl: "https://christuniversity.in/statistics_and-_data_science/faculty-details/MTA1Nzg=/MQ==",
     sortOrder: 1,
     published: true,
   },
@@ -283,7 +313,7 @@ export const SEED_TEAM = [
     bio: "Student member at the Centre for Artificial Intelligence, CHRIST Pune Lavasa. Committee assignment managed in the admin portal.",
     isFacultySpotlight: false,
     staticSketchPath: null,
-    staticColorPath: null,
+    staticColorPath: "/team/member-10.jpg",
     linkedinUrl: null,
     sortOrder: 3,
     published: true,
@@ -295,7 +325,7 @@ export const SEED_TEAM = [
     bio: "Student member at the Centre for Artificial Intelligence, CHRIST Pune Lavasa. Committee assignment managed in the admin portal.",
     isFacultySpotlight: false,
     staticSketchPath: null,
-    staticColorPath: null,
+    staticColorPath: "/team/member-9.jpg",
     linkedinUrl: null,
     sortOrder: 4,
     published: true,
@@ -307,7 +337,7 @@ export const SEED_TEAM = [
     bio: "Student member at the Centre for Artificial Intelligence, CHRIST Pune Lavasa. Committee assignment managed in the admin portal.",
     isFacultySpotlight: false,
     staticSketchPath: null,
-    staticColorPath: null,
+    staticColorPath: "/team/member-7.jpg",
     linkedinUrl: null,
     sortOrder: 5,
     published: true,
@@ -319,7 +349,7 @@ export const SEED_TEAM = [
     bio: "Student member at the Centre for Artificial Intelligence, CHRIST Pune Lavasa. Committee assignment managed in the admin portal.",
     isFacultySpotlight: false,
     staticSketchPath: null,
-    staticColorPath: null,
+    staticColorPath: "/team/member-8.jpg",
     linkedinUrl: null,
     sortOrder: 6,
     published: true,
@@ -331,7 +361,7 @@ export const SEED_TEAM = [
     bio: "Student member at the Centre for Artificial Intelligence, CHRIST Pune Lavasa. Committee assignment managed in the admin portal.",
     isFacultySpotlight: false,
     staticSketchPath: null,
-    staticColorPath: null,
+    staticColorPath: "/team/member-5.jpg",
     linkedinUrl: null,
     sortOrder: 7,
     published: true,
@@ -343,7 +373,7 @@ export const SEED_TEAM = [
     bio: "Student member at the Centre for Artificial Intelligence, CHRIST Pune Lavasa. Committee assignment managed in the admin portal.",
     isFacultySpotlight: false,
     staticSketchPath: null,
-    staticColorPath: null,
+    staticColorPath: "/team/member-4.jpg",
     linkedinUrl: null,
     sortOrder: 8,
     published: true,
@@ -379,7 +409,7 @@ export const SEED_TEAM = [
     bio: "Student member at the Centre for Artificial Intelligence, CHRIST Pune Lavasa. Committee assignment managed in the admin portal.",
     isFacultySpotlight: false,
     staticSketchPath: null,
-    staticColorPath: null,
+    staticColorPath: "/team/member-3.jpg",
     linkedinUrl: null,
     sortOrder: 11,
     published: true,
@@ -391,7 +421,7 @@ export const SEED_TEAM = [
     bio: "Student member at the Centre for Artificial Intelligence, CHRIST Pune Lavasa. Committee assignment managed in the admin portal.",
     isFacultySpotlight: false,
     staticSketchPath: null,
-    staticColorPath: null,
+    staticColorPath: "/team/member-6.jpg",
     linkedinUrl: null,
     sortOrder: 12,
     published: true,
@@ -403,7 +433,7 @@ export const SEED_TEAM = [
     bio: "Student member at the Centre for Artificial Intelligence, CHRIST Pune Lavasa. Committee assignment managed in the admin portal.",
     isFacultySpotlight: false,
     staticSketchPath: null,
-    staticColorPath: null,
+    staticColorPath: "/team/member-1.jpg",
     linkedinUrl: null,
     sortOrder: 13,
     published: true,
@@ -415,9 +445,323 @@ export const SEED_TEAM = [
     bio: "Student member at the Centre for Artificial Intelligence, CHRIST Pune Lavasa. Committee assignment managed in the admin portal.",
     isFacultySpotlight: false,
     staticSketchPath: null,
-    staticColorPath: null,
+    staticColorPath: "/team/member-2.jpg",
     linkedinUrl: null,
     sortOrder: 14,
     published: true,
+  },
+];
+
+export const SEED_HISTORICAL_EVENTS = [
+  {
+    slug: "vidyalai-awareness-coimbatore-2026",
+    title: "VidyalAI Awareness Sessions, Coimbatore Outreach",
+    eventType: "outreach",
+    eventDate: "2026-11-26",
+    startTime: "09:30",
+    endTime: "16:30",
+    venue: "Partner Schools, Coimbatore",
+    summary:
+      "Two days of school auditorium presentations, classroom demos, and one-to-one AI literacy mentoring.",
+    committeeCode: "EVT",
+    rsvpEnabled: false,
+    maxCapacity: null as number | null,
+    recapMarkdown: [
+      "Across 26 and 27 November 2026, CAI Lavasa student mentors conducted VidyalAI awareness sessions across school auditoriums and classrooms in Coimbatore.",
+      "Presenters demonstrated practical AI literacy, fact-checking habits against fabricated citations, and age-appropriate creative workflows, followed by open Q&A and small-group mentoring.",
+    ].join("\n\n"),
+    slidesUrl: null as string | null,
+    staticCoverPath: "/photos/cinematic/135.webp",
+    published: true,
+  },
+  {
+    slug: "cai-inauguration-inclusiai-2025",
+    title: "Inauguration of the Centre for Artificial Intelligence",
+    eventType: "ideathon",
+    eventDate: "2025-10-10",
+    startTime: "10:00",
+    endTime: "16:00",
+    venue: "Block 4, Innovation Centre, CHRIST Pune Lavasa",
+    summary:
+      "Launch of CAI Lavasa with the 2025-26 academic theme AI Integration in Education and InclusiAI'25 Ideathon finale.",
+    committeeCode: "AGI",
+    rsvpEnabled: false,
+    maxCapacity: null as number | null,
+    recapMarkdown: [
+      "On 10 October 2025, CHRIST (Deemed to be University), Pune Lavasa officially inaugurated the Centre for Artificial Intelligence in Block 4.",
+      "The inaugural programme paired faculty perspectives on AI Integration in Education with the InclusiAI'25 Ideathon student finale and the chartering of seven student committees.",
+    ].join("\n\n"),
+    slidesUrl: null as string | null,
+    staticCoverPath: "/photos/cinematic/081.webp",
+    published: true,
+  },
+];
+
+export const SEED_UPCOMING_EVENTS = [
+  {
+    slug: "agentic-ai-systems-lab-2027",
+    title: "Agentic AI Systems Lab: Multi-Step Tool Workflows",
+    eventType: "workshop",
+    eventDate: "2027-01-18",
+    startTime: "14:00",
+    endTime: "16:30",
+    venue: "Block 4, First Floor, Innovation Centre, CHRIST Pune Lavasa",
+    summary:
+      "Hands-on build studio on designing grounded tool-calling agents, structured output checks, and human-in-the-loop verification across Law, Finance, and Data Science workflows.",
+    committeeCode: "NPU",
+    rsvpEnabled: true,
+    maxCapacity: 45,
+    recapMarkdown: null as string | null,
+    slidesUrl: null as string | null,
+    staticCoverPath: "/news/ig-agentic-ai-law.webp",
+    published: true,
+  },
+  {
+    slug: "open-weight-local-llm-bootcamp-2027",
+    title: "Open-Weight Local LLM Bootcamp with Ollama & RAG",
+    eventType: "workshop",
+    eventDate: "2027-01-25",
+    startTime: "14:30",
+    endTime: "17:00",
+    venue: "Computer Lab 2, Central Block, CHRIST Pune Lavasa",
+    summary:
+      "Run quantized open-weight models locally via Ollama and llama.cpp, index course readings into Chroma, and evaluate citation faithfulness without external cloud dependencies.",
+    committeeCode: "RAG",
+    rsvpEnabled: true,
+    maxCapacity: 40,
+    recapMarkdown: null as string | null,
+    slidesUrl: null as string | null,
+    staticCoverPath: "/news/ig-qwen4.webp",
+    published: true,
+  },
+  {
+    slug: "t2i-generative-media-critique-2027",
+    title: "Generative Visual Craft & Editorial Media Critique",
+    eventType: "seminar",
+    eventDate: "2027-02-04",
+    startTime: "15:00",
+    endTime: "17:00",
+    venue: "Block 4 Seminar Hall, CHRIST Pune Lavasa",
+    summary:
+      "Studio critique hosted by the Text-to-Image chapter covering visual consistency, typographic poster systems with Nano Banana and Recraft, and attribution standards.",
+    committeeCode: "T2I",
+    rsvpEnabled: true,
+    maxCapacity: 60,
+    recapMarkdown: null as string | null,
+    slidesUrl: null as string | null,
+    staticCoverPath: "/news/ig-launch-vision.webp",
+    published: true,
+  },
+];
+
+export const SEED_PROJECTS = [
+  {
+    slug: "lavasa-campus-rag-navigator",
+    title: "Lavasa Syllabus & Policy RAG Navigator",
+    summary:
+      "Local retrieval prototype indexing CHRIST Lavasa academic calendars, committee charters, and lab handbooks with strict source-chunk citations.",
+    problemStatement:
+      "Students across interdisciplinary programs struggle to locate exact institutional guidelines, prerequisites, and lab procedures buried across multi-page PDF circulars.",
+    committeeCode: "NPU",
+    builders: ["NPU Research Track", "Block 4 Innovation Fellows"],
+    techStack: ["Python", "Ollama", "Chroma", "LlamaIndex"],
+    status: "active",
+    githubUrl: "https://github.com/cai-lavasa/campus-rag-navigator",
+    demoUrl: null as string | null,
+    staticCoverPath: "/news/ig-qwen4.webp",
+    featured: true,
+    published: true,
+    sortOrder: 1,
+  },
+  {
+    slug: "vidyalai-literacy-field-kit",
+    title: "VidyalAI Interactive Classroom Demonstration Kit",
+    summary:
+      "Offline-ready visual slide deck and hallucination-spotting card game used during the two-day Coimbatore school outreach drive.",
+    problemStatement:
+      "School auditoriums often lack reliable high-bandwidth Wi-Fi, making cloud-only AI demonstrations fragile during live student outreach sessions.",
+    committeeCode: "AGI",
+    builders: ["VidyalAI Outreach Cohort", "CAI Student Mentors"],
+    techStack: ["Local Web UI", "Whisper", "Gemma 3", "Prompt Cards"],
+    status: "completed",
+    githubUrl: null as string | null,
+    demoUrl: null as string | null,
+    staticCoverPath: "/photos/cinematic/135.webp",
+    featured: true,
+    published: true,
+    sortOrder: 2,
+  },
+  {
+    slug: "cai-observatory-visual-system",
+    title: "Solar Eclipse Observatory Visual & Poster System",
+    summary:
+      "Generative art direction, committee emblem lockups, and modular print templates for CAI Lavasa seminars and InclusiAI events.",
+    problemStatement:
+      "Campus technical chapters needed a unified, print-ready graphic language that avoids generic AI clipart while staying quick for student designers to adapt.",
+    committeeCode: "T2I",
+    builders: ["T2I Media & Graphics Track"],
+    techStack: ["Recraft", "Adobe Firefly", "Nano Banana", "Figma"],
+    status: "active",
+    githubUrl: null as string | null,
+    demoUrl: null as string | null,
+    staticCoverPath: "/news/ig-launch-vision.webp",
+    featured: true,
+    published: true,
+    sortOrder: 3,
+  },
+  {
+    slug: "citation-faithfulness-auditor",
+    title: "Academic Citation Faithfulness Auditor",
+    summary:
+      "Verification rubric and lightweight Python checker that flags unsupported statutory or journal references in student research drafts.",
+    problemStatement:
+      "General-purpose chat assistants frequently fabricate plausible-sounding case citations and DOIs unless grounded against verified primary sources.",
+    committeeCode: "RAG",
+    builders: ["RAG Documentation Desk", "School of Law Workshop Cohort"],
+    techStack: ["Python", "Semantic Scholar API", "NotebookLM", "JSON Schema"],
+    status: "research",
+    githubUrl: "https://github.com/cai-lavasa/citation-faithfulness-auditor",
+    demoUrl: null as string | null,
+    staticCoverPath: "/news/ig-agentic-ai-law.webp",
+    featured: false,
+    published: true,
+    sortOrder: 4,
+  },
+  {
+    slug: "nlg-dispatch-editorial-workflow",
+    title: "NLG Monthly Dispatch & Instagram Archive Pipeline",
+    summary:
+      "Structured editorial workflow turning workshop notes and campus announcements into dual-format web dispatches and newsletter issues.",
+    problemStatement:
+      "Important session takeaways shared on social reels often disappeared from campus memory without permanent, searchable web archives.",
+    committeeCode: "NLG",
+    builders: ["NLG Editorial Desk"],
+    techStack: ["Markdown", "TypeScript", "PostgreSQL", "Editorial Review"],
+    status: "active",
+    githubUrl: null as string | null,
+    demoUrl: null as string | null,
+    staticCoverPath: "/news/ig-amazon-ergo.webp",
+    featured: false,
+    published: true,
+    sortOrder: 5,
+  },
+];
+
+export const SEED_PLAYBOOKS = [
+  {
+    slug: "school-of-law-playbook",
+    department: "School of Law",
+    title: "Statutory Analysis, Case Briefs & Grounded Legal Research",
+    summary:
+      "Source-grounded workflows for synthesizing judgments, contrasting statutory interpretations, and auditing every legal citation against primary databases.",
+    recommendedToolIds: ["notebooklm", "perplexity", "claude", "anythingllm"],
+    starterPrompts: [
+      {
+        title: "Structured Case Brief from Uploaded Judgment",
+        toolId: "notebooklm",
+        prompt:
+          "Using only the uploaded judgment PDF, extract: (1) Material facts with paragraph numbers, (2) Core legal issues framed as questions, (3) Ratio decidendi, (4) Obiter dicta, and (5) Statutes or precedents explicitly cited in the text. Quote exact paragraph numbers for every point.",
+      },
+      {
+        title: "Contrast Two Statutory Interpretations",
+        toolId: "claude",
+        prompt:
+          "Compare how the two attached High Court excerpts interpret Section [X]. Present a structured table separating statutory text, judicial reasoning, and factual distinguishing factors. Flag any point not directly supported by the provided excerpts.",
+      },
+    ],
+    verificationChecklist: [
+      "Verify every case name, year, reporter volume, and paragraph number against SCC Online, Manupatra, or official court PDFs before citing.",
+      "Never paste confidential moot-court client memos or unpublished personal data into public cloud models.",
+      "Confirm whether quoted language is ratio decidendi or obiter dicta in the original judgment.",
+    ],
+    published: true,
+    sortOrder: 1,
+  },
+  {
+    slug: "computer-science-data-science-playbook",
+    department: "Computer Science & Data Science",
+    title: "Reproducible ML Prototyping, Local Inference & Code Review",
+    summary:
+      "Engineering workflows pairing local open-weight models and repository-aware coding assistants with unit tests, profiling, and dataset lineage checks.",
+    recommendedToolIds: ["cursor", "ollama", "google-colab", "hugging-face", "qdrant"],
+    starterPrompts: [
+      {
+        title: "Minimal Baseline & Evaluation Harness",
+        toolId: "cursor",
+        prompt:
+          "Design a clean scikit-learn / PyTorch baseline script for this tabular classification dataset. Enforce stratified train/validation/test splits, log macro-F1 and calibration error, and prevent data leakage across preprocessing transforms.",
+      },
+      {
+        title: "Local Open-Weight Benchmark Script",
+        toolId: "ollama",
+        prompt:
+          "Write a reproducible Python evaluation loop comparing two local Ollama models on 20 structured JSON extraction prompts, measuring latency, schema validity rate, and exact-match accuracy.",
+      },
+    ],
+    verificationChecklist: [
+      "Run automated unit tests and inspect git diffs line by line rather than accepting generated patches blindly.",
+      "Check dataset licenses, PII redaction, and train/test split leakage before reporting benchmark metrics.",
+      "Pin package versions and document hardware/quantization settings for lab reproducibility.",
+    ],
+    published: true,
+    sortOrder: 2,
+  },
+  {
+    slug: "commerce-finance-playbook",
+    department: "Commerce & Finance",
+    title: "Financial Ratio Analysis, Spreadsheet Auditing & Market Briefs",
+    summary:
+      "Transparent analytical workflows for cleaning financial statements, validating spreadsheet formulas, and sourcing verifiable macroeconomic citations.",
+    recommendedToolIds: ["julius-ai", "power-bi", "chatgpt", "perplexity"],
+    starterPrompts: [
+      {
+        title: "Multi-Year Ratio & Cash Flow Diagnostics",
+        toolId: "julius-ai",
+        prompt:
+          "Inspect the uploaded 5-year income statement and balance sheet CSV. Compute current ratio, debt-to-equity, ROE decomposition, and operating cash flow conversion by year, and list the exact formula used for each metric.",
+      },
+      {
+        title: "Sourced Sector Brief with Primary Filings",
+        toolId: "perplexity",
+        prompt:
+          "Summarize recent RBI regulatory updates and listed-company annual report disclosures affecting Indian NBFC liquidity in 2025-2026. Cite only primary RBI circulars, SEBI filings, or official annual reports.",
+      },
+    ],
+    verificationChecklist: [
+      "Recompute all generated financial ratios and DCF cells independently inside Excel or Python before inclusion in reports.",
+      "Cross-check reported figures against primary annual reports, RBI releases, or audited filings.",
+      "Strip proprietary company datasets or personal financial records before using external cloud tools.",
+    ],
+    published: true,
+    sortOrder: 3,
+  },
+  {
+    slug: "liberal-arts-humanities-playbook",
+    department: "Liberal Arts & Humanities",
+    title: "Literature Synthesis, Qualitative Coding & Editorial Clarity",
+    summary:
+      "Scholarly reading and writing support designed to sharpen critical argument structure while preserving authentic student voice and primary-text fidelity.",
+    recommendedToolIds: ["notebooklm", "deepl-write", "elicit", "gamma"],
+    starterPrompts: [
+      {
+        title: "Thematic Tension Map Across Readings",
+        toolId: "notebooklm",
+        prompt:
+          "Across the uploaded course readings, map three areas where the authors disagree on methodology or historical framing. Cite page numbers and quote a short anchor phrase for each author's position.",
+      },
+      {
+        title: "Clarity & Argument Flow Critique (No Rewriting)",
+        toolId: "deepl-write",
+        prompt:
+          "Review this draft essay section for thesis clarity, paragraph transitions, and unsupported claims. List numbered editorial suggestions without rewriting the paragraphs in a generic voice.",
+      },
+    ],
+    verificationChecklist: [
+      "Read primary texts directly and confirm every quotation word-for-word against the original edition.",
+      "Disclose AI assistance transparently in accordance with CHRIST University academic integrity guidelines.",
+      "Ensure the central thesis, interpretive claims, and final prose remain genuinely authored by you.",
+    ],
+    published: true,
+    sortOrder: 4,
   },
 ];
