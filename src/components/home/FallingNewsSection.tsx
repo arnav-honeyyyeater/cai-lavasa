@@ -68,7 +68,7 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
         const res = await fetch("/api/news", { cache: "no-store" });
         if (!res.ok || cancelled) return;
         const data = (await res.json()) as { items?: PublicNewsItem[] };
-        if (Array.isArray(data.items) && data.items.length > 0 && !cancelled) {
+        if (Array.isArray(data.items) && !cancelled) {
           setPolledItems(data.items);
         }
       } catch {

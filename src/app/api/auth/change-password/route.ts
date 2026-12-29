@@ -65,7 +65,10 @@ export async function POST(req: NextRequest) {
 
   if (!record || !verifyPassword(parsed.data.currentPassword, record.passwordHash)) {
     await recordAttempt(rateKey, false);
-    return NextResponse.json({ error: "Current password is incorrect." }, { status: 401 });
+    return NextResponse.json(
+      { error: "Current password is incorrect.", code: "INVALID_CURRENT_PASSWORD" },
+      { status: 401 }
+    );
   }
   await recordAttempt(rateKey, true);
 

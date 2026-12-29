@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb, resetDbForTests } from "@/db";
 import { runSeed } from "@/db/seed";
-import { adminUsers } from "@/db/schema";
+import { adminUsers, attendanceRecords, attendanceSessions } from "@/db/schema";
 import { createSession, SESSION_COOKIE_NAME } from "@/lib/auth";
 import {
   buildMonthGrid,
@@ -242,5 +242,137 @@ describe("Daily attendance API (/api/admin/attendance/day)", () => {
       })
     );
     expect((await afterDel.json()).records.length).toBe(0);
+  });
+
+  it("handles concurrent first marks for the same date without unique errors", async () => {
+    const db = getDb();
+    const targetDate = "2027-02-14";
+    const initial = await (
+      await getDayAttendance(
+        makeReq(`http://localhost:3000/api/admin/attendance/day?date=${targetDate}`, {
+          token: tokens.root,
+        })
+      )
+    ).json();
+    const [m1, m2] = initial.roster;
+
+    const [r1, r2] = await Promise.all([
+      saveDayAttendance(
+        makeReq("http://localhost:3000/api/admin/attendance/day", {
+          method: "POST",
+          token: tokens.root,
+          body: {
+            date: targetDate,
+            records: [
+              {
+                teamMemberId: m1.id,
+                memberName: m1.fullName,
+                registerNumber: "",
+                department: m1.department,
+                status: "present",
+              },
+            ],
+          },
+        })
+      ),
+      saveDayAttendance(
+        makeReq("http://localhost:3000/api/admin/attendance/day", {
+          method: "POST",
+          token: tokens.documentation,
+          body: {
+            date: targetDate,
+            records: [
+              {
+                teamMemberId: m2.id,
+                memberName: m2.fullName,
+                registerNumber: "",
+                department: m2.department,
+                status: "late",
+              },
+            ],
+          },
+        })
+      ),
+    ]);
+
+    expect(r1.status).toBe(200);
+    expect(r2.status).toBe(200);
+
+    const sessions = await db
+      .select()
+      .from(attendanceSessions)
+      .where(eq(attendanceSessions.sessionDate, targetDate));
+    expect(sessions).toHaveLength(1);
+
+    const recs = await db
+      .select()
+      .from(attendanceRecords)
+      .where(eq(attendanceRecords.sessionId, sessions[0].id));
+    expect(recs).toHaveLength(2);
+
+    await db.delete(attendanceSessions).where(eq(attendanceSessions.sessionDate, targetDate));
+  });
+
+  it("loads and exports records from all sessions sharing the same date", async () => {
+    const db = getDb();
+    const multiDate = "2026-11-12";
+    const [s1] = await db
+      .insert(attendanceSessions)
+      .values({
+        title: "Morning Briefing",
+        sessionDate: multiDate,
+        category: "Meeting",
+        isDaily: false,
+      })
+      .returning();
+    const [s2] = await db
+      .insert(attendanceSessions)
+      .values({
+        title: "Evening Lab",
+        sessionDate: multiDate,
+        category: "Lab",
+        isDaily: false,
+      })
+      .returning();
+
+    await db.insert(attendanceRecords).values([
+      {
+        sessionId: s1.id,
+        memberName: "Morning Attendee",
+        registerNumber: "24001",
+        department: "CAI Lavasa",
+        status: "present",
+      },
+      {
+        sessionId: s2.id,
+        memberName: "Evening Attendee",
+        registerNumber: "24002",
+        department: "CAI Lavasa",
+        status: "late",
+      },
+    ]);
+
+    const res = await getDayAttendance(
+      makeReq(`http://localhost:3000/api/admin/attendance/day?date=${multiDate}`, {
+        token: tokens.root,
+      })
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.daySessions).toHaveLength(2);
+    expect(body.records).toHaveLength(2);
+
+    const csvRes = await getDayAttendance(
+      makeReq(`http://localhost:3000/api/admin/attendance/day?date=${multiDate}&format=csv`, {
+        token: tokens.root,
+      })
+    );
+    const csv = await csvRes.text();
+    expect(csv).toContain("Morning Attendee");
+    expect(csv).toContain("Evening Attendee");
+    expect(csv).toContain("Meeting");
+    expect(csv).toContain("Lab");
+
+    await db.delete(attendanceSessions).where(eq(attendanceSessions.sessionDate, multiDate));
   });
 });

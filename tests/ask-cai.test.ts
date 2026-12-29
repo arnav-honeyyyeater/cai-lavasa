@@ -72,6 +72,8 @@ describe("Ask CAI grounding, cost control, security & Gemini fallback", () => {
       "When was CAI inaugurated?",
       "What committees exist?",
       "Show T2I builds",
+      "Show campus projects",
+      "Where are upcoming workshops?",
       "What upcoming workshops are open for RSVP?",
       "Tools for Law students",
       "Tell me about Nano Banana",
@@ -88,6 +90,14 @@ describe("Ask CAI grounding, cost control, security & Gemini fallback", () => {
         expect(link.href).not.toContain("/admin");
       }
     }
+
+    const campusProjectsRes = await runAskCaiQuery("Show campus projects");
+    expect(campusProjectsRes.links.some((l) => l.href.startsWith("/projects"))).toBe(true);
+    expect(campusProjectsRes.answer.toLowerCase()).toMatch(/project|build/);
+
+    const workshopsRes = await runAskCaiQuery("Where are upcoming workshops?");
+    expect(workshopsRes.links.some((l) => l.href.startsWith("/events"))).toBe(true);
+    expect(workshopsRes.answer.toLowerCase()).toMatch(/session|workshop|event/);
 
     expect(fetchSpy).not.toHaveBeenCalled();
   });

@@ -79,8 +79,14 @@ export async function adminFetch(
 ): Promise<Response> {
   const res = await fetch(input, init);
   if (res.status === 401 && typeof window !== "undefined") {
-    // Full navigation clears stale client state after session expiry
-    window.location.replace("/admin/login");
+    const payload = (await res
+      .clone()
+      .json()
+      .catch(() => null)) as { code?: string } | null;
+    if (payload?.code !== "INVALID_CURRENT_PASSWORD") {
+      // Full navigation clears stale client state after session expiry
+      window.location.replace("/admin/login");
+    }
   }
   return res;
 }

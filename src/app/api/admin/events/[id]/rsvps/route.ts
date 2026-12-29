@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { ensureInitialized } from "@/db/seed";
@@ -107,6 +107,14 @@ const patchRsvpSchema = z.object({
   status: z.enum(["confirmed", "cancelled"]),
 });
 
+class RsvpRestoreError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -127,16 +135,61 @@ export async function PATCH(
   await ensureInitialized();
   const db = getDb();
 
-  const [updated] = await db
-    .update(eventRsvps)
-    .set({ status: parsed.data.status })
-    .where(
-      and(eq(eventRsvps.id, parsed.data.rsvpId), eq(eventRsvps.eventId, id))
-    )
-    .returning();
+  let updated: typeof eventRsvps.$inferSelect;
+  try {
+    updated = await db.transaction(async (tx) => {
+      const [event] = await tx
+        .select()
+        .from(events)
+        .where(eq(events.id, id))
+        .for("update")
+        .limit(1);
 
-  if (!updated) {
-    return NextResponse.json({ error: "RSVP record not found." }, { status: 404 });
+      if (!event) {
+        throw new RsvpRestoreError("Event not found.", 404);
+      }
+
+      const [existing] = await tx
+        .select()
+        .from(eventRsvps)
+        .where(and(eq(eventRsvps.id, parsed.data.rsvpId), eq(eventRsvps.eventId, id)))
+        .limit(1);
+
+      if (!existing) {
+        throw new RsvpRestoreError("RSVP record not found.", 404);
+      }
+
+      if (
+        parsed.data.status === "confirmed" &&
+        existing.status !== "confirmed" &&
+        event.maxCapacity !== null
+      ) {
+        const [countRow] = await tx
+          .select({ count: sql<number>`count(*)::int` })
+          .from(eventRsvps)
+          .where(and(eq(eventRsvps.eventId, id), eq(eventRsvps.status, "confirmed")));
+
+        if ((countRow?.count ?? 0) >= event.maxCapacity) {
+          throw new RsvpRestoreError(
+            "Cannot restore RSVP: this session has already reached full capacity.",
+            409
+          );
+        }
+      }
+
+      const [row] = await tx
+        .update(eventRsvps)
+        .set({ status: parsed.data.status })
+        .where(and(eq(eventRsvps.id, existing.id), eq(eventRsvps.eventId, id)))
+        .returning();
+
+      return row;
+    });
+  } catch (err) {
+    if (err instanceof RsvpRestoreError) {
+      return NextResponse.json({ error: err.message }, { status: err.status });
+    }
+    throw err;
   }
 
   await writeAuditLog({

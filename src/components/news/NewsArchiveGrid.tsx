@@ -238,6 +238,16 @@ export function NewsArchiveGrid({ items, initialDispatchId }: NewsArchiveGridPro
     return items.some((i) => i.id === initialDispatchId) ? initialDispatchId : null;
   });
 
+  const [prevInitialDispatchId, setPrevInitialDispatchId] = useState(initialDispatchId);
+  if (initialDispatchId !== prevInitialDispatchId) {
+    setPrevInitialDispatchId(initialDispatchId);
+    setActiveDispatchId(
+      initialDispatchId && liveItems.some((i) => i.id === initialDispatchId)
+        ? initialDispatchId
+        : null
+    );
+  }
+
   const isReducedMotion = useSyncExternalStore(
     subscribeReducedMotion,
     getReducedMotionSnapshot,
@@ -260,7 +270,7 @@ export function NewsArchiveGrid({ items, initialDispatchId }: NewsArchiveGridPro
         const res = await fetch("/api/news", { cache: "no-store" });
         if (!res.ok || cancelled) return;
         const data = (await res.json()) as { items?: PublicNewsItem[] };
-        if (Array.isArray(data.items) && data.items.length > 0 && !cancelled) {
+        if (Array.isArray(data.items) && !cancelled) {
           setPolledItems(data.items);
         }
       } catch {

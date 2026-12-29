@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, asc, eq, gte, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { ensureInitialized } from "@/db/seed";
@@ -162,31 +162,25 @@ async function loadMemberRollup() {
 
 async function loadDayState(date: string) {
   const db = getDb();
-  const [dailySession] = await db
+  const daySessions = await db
     .select()
     .from(attendanceSessions)
-    .where(and(eq(attendanceSessions.sessionDate, date), eq(attendanceSessions.isDaily, true)))
-    .limit(1);
+    .where(eq(attendanceSessions.sessionDate, date))
+    .orderBy(desc(attendanceSessions.isDaily), asc(attendanceSessions.createdAt));
 
-  let daySession = dailySession ?? null;
-  if (!daySession) {
-    const [legacyOnDate] = await db
-      .select()
-      .from(attendanceSessions)
-      .where(eq(attendanceSessions.sessionDate, date))
-      .limit(1);
-    daySession = legacyOnDate ?? null;
-  }
+  const daySession = daySessions[0] ?? null;
+  const sessionIds = daySessions.map((s) => s.id);
 
-  const records = daySession
-    ? await db
-        .select()
-        .from(attendanceRecords)
-        .where(eq(attendanceRecords.sessionId, daySession.id))
-        .orderBy(asc(attendanceRecords.memberName))
-    : [];
+  const records =
+    sessionIds.length > 0
+      ? await db
+          .select()
+          .from(attendanceRecords)
+          .where(inArray(attendanceRecords.sessionId, sessionIds))
+          .orderBy(asc(attendanceRecords.memberName), asc(attendanceRecords.markedAt))
+      : [];
 
-  return { daySession, records };
+  return { daySession, daySessions, records };
 }
 
 export async function GET(req: NextRequest) {
@@ -256,20 +250,22 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const { daySession, records } = await loadDayState(dateParam);
+    const { daySession, daySessions, records } = await loadDayState(dateParam);
+    const sessionById = new Map(daySessions.map((s) => [s.id, s]));
     const header = "date,category,day_task,member_name,register_number,department,status,remarks";
-    const lines = records.map((r) =>
-      [
+    const lines = records.map((r) => {
+      const recSession = sessionById.get(r.sessionId) ?? daySession;
+      return [
         csvEscape(dateParam),
-        csvEscape(daySession?.category ?? "Daily"),
-        csvEscape(daySession?.notes ?? ""),
+        csvEscape(recSession?.category ?? "Daily"),
+        csvEscape(recSession?.notes ?? ""),
         csvEscape(r.memberName),
         csvEscape(r.registerNumber),
         csvEscape(r.department),
         csvEscape(r.status),
         csvEscape(r.remarks ?? ""),
-      ].join(",")
-    );
+      ].join(",");
+    });
     return new NextResponse([header, ...lines].join("\r\n"), {
       status: 200,
       headers: {
@@ -279,7 +275,8 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const [{ daySession, records }, rosterRows, calendarMarks, memberRollup] = await Promise.all([
+  const [{ daySession, daySessions, records }, rosterRows, calendarMarks, memberRollup] =
+    await Promise.all([
     loadDayState(dateParam),
     db
       .select({
@@ -304,6 +301,7 @@ export async function GET(req: NextRequest) {
     month: monthParam,
     todayIst,
     daySession,
+    daySessions,
     records,
     roster: rosterRows,
     calendarMarks,
@@ -328,30 +326,40 @@ export async function POST(req: NextRequest) {
   const { date, category, dayTask, records: incoming } = parsed.data;
 
   // Prefer canonical daily session; otherwise reuse a legacy session on the same date if present
-  let [session] = await db
+  const existingSessionsOnDate = await db
     .select()
     .from(attendanceSessions)
-    .where(and(eq(attendanceSessions.sessionDate, date), eq(attendanceSessions.isDaily, true)))
-    .limit(1);
+    .where(eq(attendanceSessions.sessionDate, date))
+    .orderBy(desc(attendanceSessions.isDaily), asc(attendanceSessions.createdAt));
+
+  let session = existingSessionsOnDate.find((s) => s.isDaily) ?? null;
 
   if (!session) {
-    const [existingOnDate] = await db
-      .select()
-      .from(attendanceSessions)
-      .where(eq(attendanceSessions.sessionDate, date))
-      .limit(1);
+    const existingOnDate = existingSessionsOnDate[0] ?? null;
 
     if (existingOnDate) {
-      const [promoted] = await db
-        .update(attendanceSessions)
-        .set({
-          isDaily: true,
-          ...(category !== undefined ? { category } : {}),
-          ...(dayTask !== undefined ? { notes: dayTask || null } : {}),
-        })
-        .where(eq(attendanceSessions.id, existingOnDate.id))
-        .returning();
-      session = promoted;
+      try {
+        const [promoted] = await db
+          .update(attendanceSessions)
+          .set({
+            isDaily: true,
+            ...(category !== undefined ? { category } : {}),
+            ...(dayTask !== undefined ? { notes: dayTask || null } : {}),
+          })
+          .where(eq(attendanceSessions.id, existingOnDate.id))
+          .returning();
+        session = promoted;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "";
+        if (!/unique|duplicate|23505/i.test(msg)) throw err;
+        const [winner] = await db
+          .select()
+          .from(attendanceSessions)
+          .where(and(eq(attendanceSessions.sessionDate, date), eq(attendanceSessions.isDaily, true)))
+          .limit(1);
+        if (!winner) throw err;
+        session = winner;
+      }
     } else if (incoming.length === 0 && !(dayTask && dayTask.trim())) {
       // Avoid creating empty ghost attendance sessions when saving a blank note with no marks
       const monthKey = getMonthKey(date);
@@ -364,6 +372,7 @@ export async function POST(req: NextRequest) {
         month: monthKey,
         todayIst: getTodayIstDate(),
         daySession: null,
+        daySessions: [],
         records: [],
         calendarMarks,
         memberRollup,
@@ -379,8 +388,37 @@ export async function POST(req: NextRequest) {
           isDaily: true,
           createdBy: auth.user.id,
         })
+        .onConflictDoNothing()
         .returning();
-      session = created;
+
+      if (created) {
+        session = created;
+      } else {
+        const [winner] = await db
+          .select()
+          .from(attendanceSessions)
+          .where(and(eq(attendanceSessions.sessionDate, date), eq(attendanceSessions.isDaily, true)))
+          .limit(1);
+        if (!winner) {
+          return NextResponse.json(
+            { error: "Could not create or load the daily attendance session." },
+            { status: 500 }
+          );
+        }
+        if (dayTask !== undefined || category !== undefined) {
+          const [updatedWinner] = await db
+            .update(attendanceSessions)
+            .set({
+              ...(category !== undefined ? { category } : {}),
+              ...(dayTask !== undefined ? { notes: dayTask || null } : {}),
+            })
+            .where(eq(attendanceSessions.id, winner.id))
+            .returning();
+          session = updatedWinner ?? winner;
+        } else {
+          session = winner;
+        }
+      }
     }
   } else if (dayTask !== undefined || category !== undefined) {
     const [updatedSession] = await db
@@ -394,6 +432,10 @@ export async function POST(req: NextRequest) {
     session = updatedSession;
   }
 
+  const dateSessionIds = Array.from(
+    new Set([session.id, ...existingSessionsOnDate.map((s) => s.id)])
+  );
+
   for (const r of incoming) {
     const cleanReg = r.registerNumber.trim().toUpperCase();
     const cleanRemarks = r.remarks === undefined ? undefined : r.remarks?.trim() || null;
@@ -406,7 +448,7 @@ export async function POST(req: NextRequest) {
         .where(
           and(
             eq(attendanceRecords.id, r.id),
-            eq(attendanceRecords.sessionId, session.id)
+            inArray(attendanceRecords.sessionId, dateSessionIds)
           )
         )
         .limit(1);
@@ -509,6 +551,7 @@ export async function POST(req: NextRequest) {
     month: monthKey,
     todayIst: getTodayIstDate(),
     daySession: state.daySession,
+    daySessions: state.daySessions,
     records: state.records,
     calendarMarks,
     memberRollup,

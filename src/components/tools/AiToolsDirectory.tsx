@@ -89,6 +89,26 @@ export function AiToolsDirectory({
   );
   const [copiedPromptKey, setCopiedPromptKey] = useState<string | null>(null);
 
+  const [prevInitialToolId, setPrevInitialToolId] = useState(initialToolId);
+  if (initialToolId !== prevInitialToolId) {
+    setPrevInitialToolId(initialToolId);
+    setSelectedTool(
+      initialToolId ? AI_TOOLS.find((t) => t.id === initialToolId) ?? null : null
+    );
+  }
+
+  const [prevInitialCategory, setPrevInitialCategory] = useState(initialCategory);
+  if (initialCategory !== prevInitialCategory) {
+    setPrevInitialCategory(initialCategory);
+    setCategory(resolveInitialCategory(initialCategory));
+  }
+
+  const [prevInitialDepartment, setPrevInitialDepartment] = useState(initialDepartment);
+  if (initialDepartment !== prevInitialDepartment) {
+    setPrevInitialDepartment(initialDepartment);
+    setActivePlaybookSlug(resolveInitialPlaybookSlug(playbooks, initialDepartment));
+  }
+
   const reduced = useReducedMotion();
   const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const isReduced = mounted && Boolean(reduced);

@@ -35,6 +35,7 @@ interface DaySessionInfo {
 
 interface AttendanceRecordRow {
   id: string;
+  sessionId?: string;
   teamMemberId: string | null;
   memberName: string;
   registerNumber: string;
@@ -85,6 +86,7 @@ interface DisplayRow {
   status: AttendanceStatus | null;
   remarks: string;
   isWalkIn: boolean;
+  sessionLabel?: string | null;
 }
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -113,10 +115,18 @@ export function AttendancePanel({
 
   const [category, setCategory] = useState("Daily");
   const [dayTask, setDayTask] = useState("");
+  const [daySessions, setDaySessions] = useState<DaySessionInfo[]>([]);
   const [records, setRecords] = useState<AttendanceRecordRow[]>([]);
   const [roster, setRoster] = useState<RosterMember[]>([]);
   const [calendarMarks, setCalendarMarks] = useState<CalendarMark[]>([]);
   const [rollup, setRollup] = useState<MemberRollupRow[]>([]);
+
+  const selectedDateRef = useRef(selectedDate);
+  const calendarMonthRef = useRef(calendarMonth);
+  useEffect(() => {
+    selectedDateRef.current = selectedDate;
+    calendarMonthRef.current = calendarMonth;
+  }, [selectedDate, calendarMonth]);
 
   const [remarkDrafts, setRemarkDrafts] = useState<Record<string, string>>({});
   const [search, setSearch] = useState("");
@@ -136,8 +146,10 @@ export function AttendancePanel({
     (
       data: {
         date?: string;
+        month?: string;
         todayIst?: string;
         daySession?: DaySessionInfo | null;
+        daySessions?: DaySessionInfo[];
         records?: AttendanceRecordRow[];
         roster?: RosterMember[];
         calendarMarks?: CalendarMark[];
@@ -146,6 +158,19 @@ export function AttendancePanel({
       options?: { fullLoad?: boolean; clearRemarkKey?: string }
     ) => {
       if (data.todayIst) setTodayIst(data.todayIst);
+      if (data.memberRollup) setRollup(data.memberRollup);
+      if (
+        data.calendarMarks &&
+        (!data.month || data.month === calendarMonthRef.current)
+      ) {
+        setCalendarMarks(data.calendarMarks);
+      }
+
+      // Guard against stale async responses overwriting a newly selected date
+      if (data.date && data.date !== selectedDateRef.current) {
+        return;
+      }
+
       if (options?.fullLoad) {
         if (data.date) setLoadedDate(data.date);
         setCategory(data.daySession?.category || "Daily");
@@ -160,10 +185,9 @@ export function AttendancePanel({
           return next;
         });
       }
+      if (data.daySessions) setDaySessions(data.daySessions);
       setRecords(data.records ?? []);
       if (data.roster) setRoster(data.roster);
-      if (data.calendarMarks) setCalendarMarks(data.calendarMarks);
-      if (data.memberRollup) setRollup(data.memberRollup);
     },
     []
   );
@@ -246,8 +270,11 @@ export function AttendancePanel({
   }, [selectedDate, flash]);
 
   const selectDate = (nextDate: string) => {
+    const nextMonth = getMonthKey(nextDate);
+    selectedDateRef.current = nextDate;
+    calendarMonthRef.current = nextMonth;
     setSelectedDate(nextDate);
-    setCalendarMonth(getMonthKey(nextDate));
+    setCalendarMonth(nextMonth);
   };
 
   const marksByDate = useMemo(() => {
@@ -259,6 +286,15 @@ export function AttendancePanel({
   const displayRows = useMemo<DisplayRow[]>(() => {
     const matchedRecordIds = new Set<string>();
     const rows: DisplayRow[] = [];
+    const primarySessionId = daySessions[0]?.id ?? null;
+    const sessionTitleById = new Map(daySessions.map((s) => [s.id, s.title]));
+
+    const getExtraSessionLabel = (rec?: AttendanceRecordRow) => {
+      if (!rec?.sessionId || daySessions.length <= 1 || rec.sessionId === primarySessionId) {
+        return null;
+      }
+      return sessionTitleById.get(rec.sessionId) ?? "Extra session";
+    };
 
     for (const m of roster) {
       const match = records.find(
@@ -279,6 +315,7 @@ export function AttendancePanel({
         status: match?.status ?? null,
         remarks: match?.remarks ?? "",
         isWalkIn: false,
+        sessionLabel: getExtraSessionLabel(match),
       });
     }
 
@@ -295,11 +332,12 @@ export function AttendancePanel({
         status: r.status,
         remarks: r.remarks ?? "",
         isWalkIn: true,
+        sessionLabel: getExtraSessionLabel(r),
       });
     }
 
     return rows;
-  }, [roster, records]);
+  }, [daySessions, roster, records]);
 
   const committeeCodes = useMemo(() => {
     const set = new Set<string>();
@@ -365,13 +403,14 @@ export function AttendancePanel({
 
   async function saveDayTask(e: React.FormEvent) {
     e.preventDefault();
+    const requestDate = selectedDate;
     setSavingKey("day-task");
     try {
       const res = await adminFetch("/api/admin/attendance/day", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          date: selectedDate,
+          date: requestDate,
           category,
           dayTask: dayTask.trim() || null,
           records: [],
@@ -380,7 +419,7 @@ export function AttendancePanel({
       const data = await res.json();
       if (!res.ok) return flash("err", data.error || "Could not save day note.");
       applyDayPayload(data);
-      flashSaved("day-task");
+      if (requestDate === selectedDateRef.current) flashSaved("day-task");
       onDataChange();
     } finally {
       setSavingKey(null);
@@ -392,6 +431,7 @@ export function AttendancePanel({
     nextStatus: AttendanceStatus,
     overrideRemark?: string
   ) {
+    const requestDate = selectedDate;
     const remarkToSave =
       overrideRemark !== undefined
         ? overrideRemark
@@ -405,7 +445,7 @@ export function AttendancePanel({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          date: selectedDate,
+          date: requestDate,
           category,
           records: [
             {
@@ -423,7 +463,7 @@ export function AttendancePanel({
       const data = await res.json();
       if (!res.ok) return flash("err", data.error || "Could not save attendance.");
       applyDayPayload(data, { clearRemarkKey: row.key });
-      flashSaved(row.key);
+      if (requestDate === selectedDateRef.current) flashSaved(row.key);
       onDataChange();
     } finally {
       setSavingKey(null);
@@ -442,13 +482,14 @@ export function AttendancePanel({
     if (targets.length === 0) {
       return flash("ok", "Everyone in this view is already marked.");
     }
+    const requestDate = selectedDate;
     setBulkSaving(true);
     try {
       const res = await adminFetch("/api/admin/attendance/day", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          date: selectedDate,
+          date: requestDate,
           category,
           records: targets.map((r) => ({
             id: r.recordId,
@@ -474,13 +515,14 @@ export function AttendancePanel({
   async function addWalkIn(e: React.FormEvent) {
     e.preventDefault();
     if (walkInName.trim().length < 2) return;
+    const requestDate = selectedDate;
     setSavingKey("walkin");
     try {
       const res = await adminFetch("/api/admin/attendance/day", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          date: selectedDate,
+          date: requestDate,
           category,
           records: [
             {
@@ -509,6 +551,8 @@ export function AttendancePanel({
   }
 
   async function deleteRecord(recordId: string) {
+    const requestDate = selectedDate;
+    const requestMonth = calendarMonth;
     const res = await adminFetch(
       `/api/admin/attendance/day?recordId=${encodeURIComponent(recordId)}`,
       { method: "DELETE" }
@@ -517,7 +561,9 @@ export function AttendancePanel({
       const data = await res.json().catch(() => ({}));
       return flash("err", data.error || "Could not remove attendance record.");
     }
-    await fetchDay(selectedDate, calendarMonth);
+    if (requestDate === selectedDateRef.current) {
+      await fetchDay(requestDate, requestMonth);
+    }
     onDataChange();
     flash("ok", "Attendance record removed.");
   }
@@ -714,6 +760,14 @@ export function AttendancePanel({
             )}
           </button>
         </form>
+
+        {daySessions.length > 1 && (
+          <div className="mt-3 border border-gold-500/35 bg-gold-500/10 px-3.5 py-2.5 font-mono text-[11px] text-ink-light">
+            {daySessions.length} sessions on this date:{" "}
+            {daySessions.map((s) => s.title).join(", ")}. All records are shown below and
+            included in Day CSV.
+          </div>
+        )}
       </section>
 
       {/* Summary Counts */}
@@ -918,6 +972,11 @@ export function AttendancePanel({
                                 Walk-in
                               </span>
                             )}
+                            {row.sessionLabel && (
+                              <span className="border border-gold-500/40 bg-gold-500/10 px-1.5 py-0.5 font-mono text-[9px] text-gold-400">
+                                {row.sessionLabel}
+                              </span>
+                            )}
                             {savedKey === row.key && (
                               <Check size={13} weight="bold" className="text-ok-light" />
                             )}
@@ -1023,6 +1082,7 @@ export function AttendancePanel({
                         <p className="font-mono text-[10px] text-ink-light-muted">
                           {row.committeeCode || row.department}
                           {row.registerNumber ? ` · ${row.registerNumber}` : ""}
+                          {row.sessionLabel ? ` · ${row.sessionLabel}` : ""}
                         </p>
                       </div>
                       {row.recordId && (

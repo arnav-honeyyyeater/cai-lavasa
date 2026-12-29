@@ -87,6 +87,11 @@ export function ProjectsDirectory({
   const [committeeFilter, setCommitteeFilter] = useState<string>(() =>
     resolveInitialCommittee(initialCommittee, committees)
   );
+  const [prevInitialCommittee, setPrevInitialCommittee] = useState(initialCommittee);
+  if (initialCommittee !== prevInitialCommittee) {
+    setPrevInitialCommittee(initialCommittee);
+    setCommitteeFilter(resolveInitialCommittee(initialCommittee, committees));
+  }
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
 

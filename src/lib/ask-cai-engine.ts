@@ -42,6 +42,9 @@ function isComparativeOrAdvisory(q: string): boolean {
   );
 }
 
+const HAS_DIRECTORY_ENTITY =
+  /\b(project|projects|build|builds|prototype|prototypes|workshop|workshops|event|events|session|sessions|seminar|seminars|ideathon|tool|tools|playbook|playbooks|committee|committees|news|dispatch|dispatches|newsletter|faculty|member|members)\b/;
+
 function detectFaqIntent(
   q: string
 ):
@@ -53,7 +56,13 @@ function detectFaqIntent(
   | "what_is_cai"
   | null {
   const lower = q.toLowerCase();
-  if (/\b(where|location|address|campus|block\s*4|building|room|coordinates)\b/.test(lower)) {
+  const hasEntity = HAS_DIRECTORY_ENTITY.test(lower);
+  if (
+    !hasEntity &&
+    /\b(location|address|block\s*4|coordinates|where\s+is\s+(cai|the\s+centre|christ)|where\s+are\s+you|find\s+cai|located)\b/.test(
+      lower
+    )
+  ) {
     return "location";
   }
   if (/\b(email|mail|contact|reach out)\b/.test(lower)) {
@@ -615,6 +624,18 @@ export async function runAskCaiQuery(rawQuery: string): Promise<AskCaiResponse> 
 
   const comparative = isComparativeOrAdvisory(query);
   const faqIntent = detectFaqIntent(query);
+  const hasEntity = HAS_DIRECTORY_ENTITY.test(query.toLowerCase());
+
+  // Prefer clear directory matches over generic FAQ keywords when an entity is named
+  if (!comparative && hasEntity && faqIntent !== "join") {
+    const localResult = synthesizeDirectoryLocalAnswer(query, retrieval);
+    if (localResult) {
+      return {
+        ...localResult,
+        answer: stripEmDashes(localResult.answer),
+      };
+    }
+  }
 
   // Deterministic FAQ path (zero LLM calls)
   if (faqIntent && !comparative) {

@@ -129,6 +129,11 @@ export function CadillacTeamGrid({
   const [activeFilter, setActiveFilter] = useState(() =>
     resolveInitialFilter(initialFilter, committees, members, hasUnassigned)
   );
+  const [prevInitialFilter, setPrevInitialFilter] = useState(initialFilter);
+  if (initialFilter !== prevInitialFilter) {
+    setPrevInitialFilter(initialFilter);
+    setActiveFilter(resolveInitialFilter(initialFilter, committees, members, hasUnassigned));
+  }
   const [selectedMember, setSelectedMember] = useState<TeamCardMember | null>(null);
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);

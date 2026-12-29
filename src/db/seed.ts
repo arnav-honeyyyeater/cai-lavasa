@@ -13,6 +13,7 @@ import {
   projects,
   registrationSettings,
   siteGoals,
+  syncState,
   teamMembers,
   type AdminRole,
 } from "./schema";
@@ -31,6 +32,31 @@ import {
 import { hashPassword } from "@/lib/auth";
 
 let seededPromise: Promise<void> | null = null;
+
+async function hasSeedMarker(key: string): Promise<boolean> {
+  const db = getDb();
+  const [row] = await db
+    .select({ key: syncState.key })
+    .from(syncState)
+    .where(eq(syncState.key, key))
+    .limit(1);
+  return Boolean(row);
+}
+
+async function markSeedComplete(key: string): Promise<void> {
+  const db = getDb();
+  await db
+    .insert(syncState)
+    .values({
+      key,
+      lastSyncedAt: new Date(),
+      lastStatus: "ok",
+      lastMessage: "Initial seed applied",
+      syncedCount: 1,
+      updatedAt: new Date(),
+    })
+    .onConflictDoNothing({ target: syncState.key });
+}
 
 function resolveSeedPassword(envKey: string, devFallback: string): string {
   const raw = process.env[envKey]?.trim();
@@ -121,119 +147,191 @@ export async function runSeed(options?: { forcePasswords?: boolean }): Promise<v
     await db.insert(siteGoals).values(SEED_GOALS);
   }
 
-  // Historical events: insert on fresh DB or backfill metadata where slug is still NULL
-  for (const hist of SEED_HISTORICAL_EVENTS) {
-    const committeeId = committeeIdByCode.get(hist.committeeCode) ?? null;
-    const [existingByTitle] = await db
-      .select({ id: events.id, slug: events.slug })
-      .from(events)
-      .where(eq(events.title, hist.title))
-      .limit(1);
+  const eventsSeeded = await hasSeedMarker("seed:events:v1");
+  if (!eventsSeeded) {
+    // Historical events: insert on fresh DB or backfill metadata where slug is still NULL
+    for (const hist of SEED_HISTORICAL_EVENTS) {
+      const committeeId = committeeIdByCode.get(hist.committeeCode) ?? null;
+      const [existingByTitle] = await db
+        .select({ id: events.id, slug: events.slug })
+        .from(events)
+        .where(eq(events.title, hist.title))
+        .limit(1);
 
-    if (existingByTitle) {
-      if (existingByTitle.slug === null) {
+      if (existingByTitle) {
+        if (existingByTitle.slug === null) {
+          await db
+            .update(events)
+            .set({
+              slug: hist.slug,
+              eventType: hist.eventType,
+              startTime: hist.startTime,
+              endTime: hist.endTime,
+              committeeId,
+              rsvpEnabled: hist.rsvpEnabled,
+              maxCapacity: hist.maxCapacity,
+              recapMarkdown: hist.recapMarkdown,
+              slidesUrl: hist.slidesUrl,
+              staticCoverPath: hist.staticCoverPath,
+              updatedAt: new Date(),
+            })
+            .where(and(eq(events.id, existingByTitle.id), isNull(events.slug)));
+        }
+      } else {
         await db
-          .update(events)
-          .set({
+          .insert(events)
+          .values({
             slug: hist.slug,
+            title: hist.title,
             eventType: hist.eventType,
+            eventDate: hist.eventDate,
             startTime: hist.startTime,
             endTime: hist.endTime,
+            venue: hist.venue,
+            summary: hist.summary,
             committeeId,
             rsvpEnabled: hist.rsvpEnabled,
             maxCapacity: hist.maxCapacity,
             recapMarkdown: hist.recapMarkdown,
             slidesUrl: hist.slidesUrl,
             staticCoverPath: hist.staticCoverPath,
-            updatedAt: new Date(),
+            published: hist.published,
           })
-          .where(and(eq(events.id, existingByTitle.id), isNull(events.slug)));
+          .onConflictDoNothing({ target: events.slug });
       }
-    } else {
+    }
+
+    // Upcoming workshops: insert once per unique slug on initial seed
+    for (const upcoming of SEED_UPCOMING_EVENTS) {
+      const committeeId = committeeIdByCode.get(upcoming.committeeCode) ?? null;
       await db
         .insert(events)
         .values({
-          slug: hist.slug,
-          title: hist.title,
-          eventType: hist.eventType,
-          eventDate: hist.eventDate,
-          startTime: hist.startTime,
-          endTime: hist.endTime,
-          venue: hist.venue,
-          summary: hist.summary,
+          slug: upcoming.slug,
+          title: upcoming.title,
+          eventType: upcoming.eventType,
+          eventDate: upcoming.eventDate,
+          startTime: upcoming.startTime,
+          endTime: upcoming.endTime,
+          venue: upcoming.venue,
+          summary: upcoming.summary,
           committeeId,
-          rsvpEnabled: hist.rsvpEnabled,
-          maxCapacity: hist.maxCapacity,
-          recapMarkdown: hist.recapMarkdown,
-          slidesUrl: hist.slidesUrl,
-          staticCoverPath: hist.staticCoverPath,
-          published: hist.published,
+          rsvpEnabled: upcoming.rsvpEnabled,
+          maxCapacity: upcoming.maxCapacity,
+          recapMarkdown: upcoming.recapMarkdown,
+          slidesUrl: upcoming.slidesUrl,
+          staticCoverPath: upcoming.staticCoverPath,
+          published: upcoming.published,
         })
         .onConflictDoNothing({ target: events.slug });
     }
+
+    await markSeedComplete("seed:events:v1");
   }
 
-  // Upcoming workshops: always insert individually by unique slug regardless of existing count
-  for (const upcoming of SEED_UPCOMING_EVENTS) {
-    const committeeId = committeeIdByCode.get(upcoming.committeeCode) ?? null;
-    await db
-      .insert(events)
-      .values({
-        slug: upcoming.slug,
-        title: upcoming.title,
-        eventType: upcoming.eventType,
-        eventDate: upcoming.eventDate,
-        startTime: upcoming.startTime,
-        endTime: upcoming.endTime,
-        venue: upcoming.venue,
-        summary: upcoming.summary,
-        committeeId,
-        rsvpEnabled: upcoming.rsvpEnabled,
-        maxCapacity: upcoming.maxCapacity,
-        recapMarkdown: upcoming.recapMarkdown,
-        slidesUrl: upcoming.slidesUrl,
-        staticCoverPath: upcoming.staticCoverPath,
-        published: upcoming.published,
-      })
-      .onConflictDoNothing({ target: events.slug });
-  }
+  const coreContentSeeded = await hasSeedMarker("seed:core-content:v1");
+  if (!coreContentSeeded) {
+    const [outreachEvent] = await db
+      .select({ id: events.id })
+      .from(events)
+      .where(eq(events.slug, "vidyalai-awareness-coimbatore-2026"))
+      .limit(1);
+    const outreachEventId = outreachEvent?.id ?? null;
 
-  const [outreachEvent] = await db
-    .select({ id: events.id })
-    .from(events)
-    .where(eq(events.slug, "vidyalai-awareness-coimbatore-2026"))
-    .limit(1);
-  const outreachEventId = outreachEvent?.id ?? null;
-
-  const existingPhotos = await db.select({ n: count() }).from(eventPhotos);
-  if ((existingPhotos[0]?.n ?? 0) === 0) {
-    await db.insert(eventPhotos).values(
-      SEED_PHOTOS.map((p) => ({
-        ...p,
-        eventId: outreachEventId,
-        published: true,
-      }))
-    );
-  } else if (outreachEventId) {
-    await db
-      .update(eventPhotos)
-      .set({ eventId: outreachEventId })
-      .where(
-        and(
-          isNull(eventPhotos.eventId),
-          inArray(
-            eventPhotos.staticPath,
-            SEED_PHOTOS.map((p) => p.staticPath)
-          )
-        )
+    const existingPhotos = await db.select({ n: count() }).from(eventPhotos);
+    if ((existingPhotos[0]?.n ?? 0) === 0) {
+      await db.insert(eventPhotos).values(
+        SEED_PHOTOS.map((p) => ({
+          ...p,
+          eventId: outreachEventId,
+          published: true,
+        }))
       );
+    } else if (outreachEventId) {
+      await db
+        .update(eventPhotos)
+        .set({ eventId: outreachEventId })
+        .where(
+          and(
+            isNull(eventPhotos.eventId),
+            inArray(
+              eventPhotos.staticPath,
+              SEED_PHOTOS.map((p) => p.staticPath)
+            )
+          )
+        );
+    }
+
+    const existingNews = await db.select({ n: count() }).from(newsItems);
+    if ((existingNews[0]?.n ?? 0) === 0) {
+      await db.insert(newsItems).values(SEED_NEWS);
+    }
+
+    const existingIssues = await db.select({ n: count() }).from(newsletterIssues);
+    if ((existingIssues[0]?.n ?? 0) === 0) {
+      await db.insert(newsletterIssues).values(SEED_NEWSLETTERS);
+    }
+
+    const existingTeam = await db.select({ n: count() }).from(teamMembers);
+    if ((existingTeam[0]?.n ?? 0) === 0) {
+      await db.insert(teamMembers).values(SEED_TEAM);
+    }
+
+    const existingSessions = await db.select({ n: count() }).from(attendanceSessions);
+    if ((existingSessions[0]?.n ?? 0) === 0) {
+      const [session] = await db
+        .insert(attendanceSessions)
+        .values({
+          title: "CAI Core Weekly Sync & VidyalAI Debrief",
+          sessionDate: "2026-12-04",
+          category: "Meeting",
+          notes: "Starter attendance sheet for Documentation & Root accounts.",
+        })
+        .returning({ id: attendanceSessions.id });
+
+      if (session) {
+        await db.insert(attendanceRecords).values([
+          {
+            sessionId: session.id,
+            memberName: "Arnav Sharma",
+            registerNumber: "",
+            department: "CAI Lavasa",
+            status: "present",
+            remarks: "Community lead",
+          },
+          {
+            sessionId: session.id,
+            memberName: "Vedant Singh",
+            registerNumber: "",
+            department: "CAI Lavasa",
+            status: "present",
+            remarks: "Outreach & operations",
+          },
+          {
+            sessionId: session.id,
+            memberName: "Soham Ghosh",
+            registerNumber: "",
+            department: "CAI Lavasa",
+            status: "present",
+            remarks: "R&D chapter",
+          },
+          {
+            sessionId: session.id,
+            memberName: "Salindra Sapam",
+            registerNumber: "",
+            department: "CAI Lavasa",
+            status: "present",
+            remarks: "Member attendance",
+          },
+        ]);
+      }
+    }
+
+    await markSeedComplete("seed:core-content:v1");
   }
 
-  const existingNews = await db.select({ n: count() }).from(newsItems);
-  if ((existingNews[0]?.n ?? 0) === 0) {
-    await db.insert(newsItems).values(SEED_NEWS);
-  } else {
-    // Backfill body_markdown on existing news rows where NULL
+  // One-time backfill for body_markdown on existing news rows where NULL
+  if (!(await hasSeedMarker("seed:news-body:v1"))) {
     for (const item of SEED_NEWS) {
       const matchCondition = item.instagramPostId
         ? eq(newsItems.instagramPostId, item.instagramPostId)
@@ -246,58 +344,55 @@ export async function runSeed(options?: { forcePasswords?: boolean }): Promise<v
         })
         .where(and(matchCondition, isNull(newsItems.bodyMarkdown)));
     }
+    await markSeedComplete("seed:news-body:v1");
   }
 
-  // Student builds / projects: per-record idempotent seed by slug
-  for (const proj of SEED_PROJECTS) {
-    const committeeId = committeeIdByCode.get(proj.committeeCode) ?? null;
-    await db
-      .insert(projects)
-      .values({
-        slug: proj.slug,
-        title: proj.title,
-        summary: proj.summary,
-        problemStatement: proj.problemStatement,
-        committeeId,
-        builders: proj.builders,
-        techStack: proj.techStack,
-        status: proj.status,
-        githubUrl: proj.githubUrl,
-        demoUrl: proj.demoUrl,
-        staticCoverPath: proj.staticCoverPath,
-        featured: proj.featured,
-        published: proj.published,
-        sortOrder: proj.sortOrder,
-      })
-      .onConflictDoNothing({ target: projects.slug });
+  // Student builds / projects: one-time seed by slug so deleted rows do not reappear
+  if (!(await hasSeedMarker("seed:projects:v1"))) {
+    for (const proj of SEED_PROJECTS) {
+      const committeeId = committeeIdByCode.get(proj.committeeCode) ?? null;
+      await db
+        .insert(projects)
+        .values({
+          slug: proj.slug,
+          title: proj.title,
+          summary: proj.summary,
+          problemStatement: proj.problemStatement,
+          committeeId,
+          builders: proj.builders,
+          techStack: proj.techStack,
+          status: proj.status,
+          githubUrl: proj.githubUrl,
+          demoUrl: proj.demoUrl,
+          staticCoverPath: proj.staticCoverPath,
+          featured: proj.featured,
+          published: proj.published,
+          sortOrder: proj.sortOrder,
+        })
+        .onConflictDoNothing({ target: projects.slug });
+    }
+    await markSeedComplete("seed:projects:v1");
   }
 
-  // Departmental AI playbooks: per-record idempotent seed by slug
-  for (const playbook of SEED_PLAYBOOKS) {
-    await db
-      .insert(departmentPlaybooks)
-      .values({
-        slug: playbook.slug,
-        department: playbook.department,
-        title: playbook.title,
-        summary: playbook.summary,
-        recommendedToolIds: playbook.recommendedToolIds,
-        starterPrompts: playbook.starterPrompts,
-        verificationChecklist: playbook.verificationChecklist,
-        published: playbook.published,
-        sortOrder: playbook.sortOrder,
-      })
-      .onConflictDoNothing({ target: departmentPlaybooks.slug });
-  }
-
-  const existingIssues = await db.select({ n: count() }).from(newsletterIssues);
-  if ((existingIssues[0]?.n ?? 0) === 0) {
-    await db.insert(newsletterIssues).values(SEED_NEWSLETTERS);
-  }
-
-  const existingTeam = await db.select({ n: count() }).from(teamMembers);
-  if ((existingTeam[0]?.n ?? 0) === 0) {
-    await db.insert(teamMembers).values(SEED_TEAM);
+  // Departmental AI playbooks: one-time seed by slug so deleted rows do not reappear
+  if (!(await hasSeedMarker("seed:playbooks:v1"))) {
+    for (const playbook of SEED_PLAYBOOKS) {
+      await db
+        .insert(departmentPlaybooks)
+        .values({
+          slug: playbook.slug,
+          department: playbook.department,
+          title: playbook.title,
+          summary: playbook.summary,
+          recommendedToolIds: playbook.recommendedToolIds,
+          starterPrompts: playbook.starterPrompts,
+          verificationChecklist: playbook.verificationChecklist,
+          published: playbook.published,
+          sortOrder: playbook.sortOrder,
+        })
+        .onConflictDoNothing({ target: departmentPlaybooks.slug });
+    }
+    await markSeedComplete("seed:playbooks:v1");
   }
 
   // Keep Dr. Vandana Yadav's faculty profile link synced on existing local databases
@@ -316,56 +411,6 @@ export async function runSeed(options?: { forcePasswords?: boolean }): Promise<v
         )
       )
     );
-
-  const existingSessions = await db.select({ n: count() }).from(attendanceSessions);
-  if ((existingSessions[0]?.n ?? 0) === 0) {
-    const [session] = await db
-      .insert(attendanceSessions)
-      .values({
-        title: "CAI Core Weekly Sync & VidyalAI Debrief",
-        sessionDate: "2026-12-04",
-        category: "Meeting",
-        notes: "Starter attendance sheet for Documentation & Root accounts.",
-      })
-      .returning({ id: attendanceSessions.id });
-
-    if (session) {
-      await db.insert(attendanceRecords).values([
-        {
-          sessionId: session.id,
-          memberName: "Arnav Sharma",
-          registerNumber: "",
-          department: "CAI Lavasa",
-          status: "present",
-          remarks: "Community lead",
-        },
-        {
-          sessionId: session.id,
-          memberName: "Vedant Singh",
-          registerNumber: "",
-          department: "CAI Lavasa",
-          status: "present",
-          remarks: "Outreach & operations",
-        },
-        {
-          sessionId: session.id,
-          memberName: "Soham Ghosh",
-          registerNumber: "",
-          department: "CAI Lavasa",
-          status: "present",
-          remarks: "R&D chapter",
-        },
-        {
-          sessionId: session.id,
-          memberName: "Salindra Sapam",
-          registerNumber: "",
-          department: "CAI Lavasa",
-          status: "present",
-          remarks: "Member attendance",
-        },
-      ]);
-    }
-  }
 }
 
 /** Ensures the database schema and initial institutional seed exist once per process. */

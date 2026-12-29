@@ -52,7 +52,8 @@ const optionalTime = z.preprocess(
 
 const optionalCapacity = z.preprocess(
   (v) => {
-    if (v === "" || v === null || v === undefined) return null;
+    if (v === undefined) return undefined;
+    if (v === "" || v === null) return null;
     const n = Number(v);
     return Number.isNaN(n) ? v : n;
   },

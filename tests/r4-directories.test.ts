@@ -7,9 +7,11 @@ import {
   adminUsers,
   auditLogs,
   committees,
+  departmentPlaybooks,
   eventRsvps,
   events,
   mediaObjects,
+  projects,
 } from "@/db/schema";
 import { createSession, SESSION_COOKIE_NAME } from "@/lib/auth";
 import { escapeIcsText, foldIcsLine, generateEventIcs } from "@/lib/ics";
@@ -856,5 +858,163 @@ describe("R4 Directories: Projects, Events (.ics + RSVP), Departmental Playbooks
       await db.delete(events).where(eq(events.id, capEvt.id));
       await db.delete(events).where(eq(events.id, ipEvt.id));
     }
+  });
+
+  it("preserves maxCapacity when toggling published without maxCapacity and enforces capacity on admin RSVP restore", async () => {
+    const db = getDb();
+    const createRes = await adminCreateEvent(
+      makeReq("http://localhost:3000/api/admin/events", {
+        method: "POST",
+        token: tokens.root,
+        body: {
+          title: "Capacity Preservation Test Event",
+          slug: "capacity-preservation-test",
+          eventType: "workshop",
+          eventDate: "2027-07-10",
+          summary: "Ensures publishing/unpublishing does not clear maxCapacity.",
+          rsvpEnabled: true,
+          maxCapacity: 1,
+          published: true,
+        },
+      })
+    );
+    expect(createRes.status).toBe(201);
+    const evt = (await createRes.json()).event;
+    expect(evt.maxCapacity).toBe(1);
+
+    try {
+      // Unpublish without maxCapacity field -> capacity must stay 1
+      const unpubRes = await adminPatchEvent(
+        makeReq(`http://localhost:3000/api/admin/events/${evt.id}`, {
+          method: "PATCH",
+          token: tokens.root,
+          body: { published: false },
+        }),
+        { params: Promise.resolve({ id: evt.id }) }
+      );
+      expect(unpubRes.status).toBe(200);
+      expect((await unpubRes.json()).event.maxCapacity).toBe(1);
+
+      // Republish without maxCapacity field -> capacity must still be 1
+      const pubRes = await adminPatchEvent(
+        makeReq(`http://localhost:3000/api/admin/events/${evt.id}`, {
+          method: "PATCH",
+          token: tokens.root,
+          body: { published: true },
+        }),
+        { params: Promise.resolve({ id: evt.id }) }
+      );
+      expect(pubRes.status).toBe(200);
+      expect((await pubRes.json()).event.maxCapacity).toBe(1);
+
+      // Capacity-1 restore check: A books -> admin cancels A -> B books -> restore A must 409
+      const rsvpA = await submitRsvp(
+        makeReq(`http://localhost:3000/api/events/${evt.id}/rsvp`, {
+          method: "POST",
+          headers: { "x-forwarded-for": "198.51.100.201" },
+          body: { fullName: "Student A", email: "student.a@christuniversity.in" },
+        }),
+        { params: Promise.resolve({ id: evt.id }) }
+      );
+      expect(rsvpA.status).toBe(201);
+
+      const listAfterA = await (
+        await adminGetRsvps(
+          makeReq(`http://localhost:3000/api/admin/events/${evt.id}/rsvps`, {
+            token: tokens.root,
+          }),
+          { params: Promise.resolve({ id: evt.id }) }
+        )
+      ).json();
+      const rsvpAId = listAfterA.rsvps[0].id as string;
+
+      const cancelA = await adminPatchRsvp(
+        makeReq(`http://localhost:3000/api/admin/events/${evt.id}/rsvps`, {
+          method: "PATCH",
+          token: tokens.root,
+          body: { rsvpId: rsvpAId, status: "cancelled" },
+        }),
+        { params: Promise.resolve({ id: evt.id }) }
+      );
+      expect(cancelA.status).toBe(200);
+
+      const rsvpB = await submitRsvp(
+        makeReq(`http://localhost:3000/api/events/${evt.id}/rsvp`, {
+          method: "POST",
+          headers: { "x-forwarded-for": "198.51.100.202" },
+          body: { fullName: "Student B", email: "student.b@christuniversity.in" },
+        }),
+        { params: Promise.resolve({ id: evt.id }) }
+      );
+      expect(rsvpB.status).toBe(201);
+
+      const restoreA = await adminPatchRsvp(
+        makeReq(`http://localhost:3000/api/admin/events/${evt.id}/rsvps`, {
+          method: "PATCH",
+          token: tokens.root,
+          body: { rsvpId: rsvpAId, status: "confirmed" },
+        }),
+        { params: Promise.resolve({ id: evt.id }) }
+      );
+      expect(restoreA.status).toBe(409);
+
+      const confirmed = await db
+        .select()
+        .from(eventRsvps)
+        .where(and(eq(eventRsvps.eventId, evt.id), eq(eventRsvps.status, "confirmed")));
+      expect(confirmed).toHaveLength(1);
+
+      // Explicit null clears maxCapacity
+      const clearCapRes = await adminPatchEvent(
+        makeReq(`http://localhost:3000/api/admin/events/${evt.id}`, {
+          method: "PATCH",
+          token: tokens.root,
+          body: { maxCapacity: null },
+        }),
+        { params: Promise.resolve({ id: evt.id }) }
+      );
+      expect(clearCapRes.status).toBe(200);
+      expect((await clearCapRes.json()).event.maxCapacity).toBeNull();
+    } finally {
+      await db.delete(events).where(eq(events.id, evt.id));
+    }
+  });
+
+  it("does not re-insert deleted seeded events, projects, or playbooks when runSeed() runs again", async () => {
+    const db = getDb();
+    const [seedEvt] = await db
+      .select()
+      .from(events)
+      .where(eq(events.slug, "agentic-ai-systems-lab-2027"))
+      .limit(1);
+    const [seedProj] = await db.select().from(projects).limit(1);
+    const [seedPb] = await db.select().from(departmentPlaybooks).limit(1);
+
+    expect(seedEvt).toBeDefined();
+    expect(seedProj).toBeDefined();
+    expect(seedPb).toBeDefined();
+
+    await db.delete(events).where(eq(events.id, seedEvt.id));
+    await db.delete(projects).where(eq(projects.id, seedProj.id));
+    await db.delete(departmentPlaybooks).where(eq(departmentPlaybooks.id, seedPb.id));
+
+    await runSeed();
+
+    const afterEvt = await db
+      .select()
+      .from(events)
+      .where(eq(events.slug, seedEvt.slug!));
+    const afterProj = await db
+      .select()
+      .from(projects)
+      .where(eq(projects.slug, seedProj.slug));
+    const afterPb = await db
+      .select()
+      .from(departmentPlaybooks)
+      .where(eq(departmentPlaybooks.slug, seedPb.slug));
+
+    expect(afterEvt).toHaveLength(0);
+    expect(afterProj).toHaveLength(0);
+    expect(afterPb).toHaveLength(0);
   });
 });

@@ -335,8 +335,9 @@ describe("Pen-test security controls & admin bug regressions", () => {
     );
     expect(reuse.status).toBe(400);
 
-    // Rate-limit repeated wrong current passwords
+    // Rate-limit repeated wrong current passwords and distinguish from session expiry
     let pwStatus = 0;
+    let firstWrongCode = "";
     for (let i = 0; i < 6; i += 1) {
       const r = await changePassword(
         makeReq("http://localhost:3000/api/auth/change-password", {
@@ -345,8 +346,12 @@ describe("Pen-test security controls & admin bug regressions", () => {
           body: { currentPassword: "bad-current", newPassword: "NewStrongPassword!99" },
         })
       );
+      if (i === 0) {
+        firstWrongCode = ((await r.json()) as { code?: string }).code ?? "";
+      }
       pwStatus = r.status;
     }
+    expect(firstWrongCode).toBe("INVALID_CURRENT_PASSWORD");
     expect(pwStatus).toBe(429);
 
     // Reset flag for clean test state
