@@ -92,7 +92,8 @@ describe("Refinement plan static R5 & hydration guardrails", () => {
     const hero = readRepoFile("src/components/home/HeroOrbGoals.tsx");
     expect(hero).not.toContain("dispatchSmoothGlide");
     expect(hero).not.toContain("isExitingSlide3");
-    expect(hero).toContain("registerSnapProvider");
+    expect(hero).toContain("registerScrollInterceptor");
+    expect(hero).not.toContain("registerSnapProvider");
 
     const homeDir = path.resolve(process.cwd(), "src/components/home");
     for (const name of fs.readdirSync(homeDir).filter((n) => n.endsWith(".tsx"))) {

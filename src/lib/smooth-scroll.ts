@@ -1,10 +1,12 @@
 import type Lenis from "lenis";
+import type { VirtualScrollData } from "lenis";
 import type Snap from "lenis/snap";
 
 let lenisInstance: Lenis | null = null;
 let snapInstance: Snap | null = null;
 const activeLocks = new Set<string>();
 const snapProviders = new Map<string, () => number[]>();
+const scrollInterceptors = new Map<string, (data: VirtualScrollData) => boolean>();
 let snapUnsubs: Array<() => void> = [];
 const readyListeners = new Set<(lenis: Lenis | null) => void>();
 let prevDocOverflow = "";
@@ -157,4 +159,23 @@ export function onLenisReady(cb: (lenis: Lenis | null) => void): () => void {
   return () => {
     readyListeners.delete(cb);
   };
+}
+
+export function registerScrollInterceptor(
+  id: string,
+  fn: (data: VirtualScrollData) => boolean
+): () => void {
+  scrollInterceptors.set(id, fn);
+  return () => {
+    scrollInterceptors.delete(id);
+  };
+}
+
+export function runScrollInterceptors(data: VirtualScrollData): boolean {
+  for (const fn of scrollInterceptors.values()) {
+    if (fn(data) === false) {
+      return false;
+    }
+  }
+  return true;
 }

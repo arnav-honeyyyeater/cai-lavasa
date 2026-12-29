@@ -23,7 +23,12 @@ import {
   smoothstep,
 } from "@/lib/event-tunnel";
 import { EASE_OUT, useIntroPhase } from "@/lib/intro-phase";
-import { acquireScrollLock, registerSnapProvider } from "@/lib/smooth-scroll";
+import { rubberband } from "@/lib/rubberband";
+import {
+  acquireScrollLock,
+  getLenis,
+  registerScrollInterceptor,
+} from "@/lib/smooth-scroll";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -159,6 +164,7 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
   const openGoalIdRef = useRef<string | null>(null);
   const manyMoreLayerRef = useRef<HTMLDivElement | null>(null);
   const manyMoreMaskRef = useRef<HTMLDivElement | null>(null);
+  const manyMoreRubberRef = useRef<HTMLDivElement | null>(null);
   const manyMoreBloomRef = useRef<HTMLDivElement | null>(null);
   const stage2TopRef = useRef<HTMLDivElement | null>(null);
   const horizonArcRef = useRef<HTMLDivElement | null>(null);
@@ -182,7 +188,7 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
 
   const hasTunnel = photos.length > 0;
   const loopSlots = useMemo(() => buildDepthLoopSlots(photos.length), [photos.length]);
-  const desktopHeightDvh = hasTunnel ? 320 : 200;
+  const desktopHeightDvh = hasTunnel ? 340 : 200;
 
   useEffect(() => {
     lightboxOpenRef.current = lightboxIdx !== null;
@@ -233,14 +239,14 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
     return () => window.removeEventListener("pointermove", onMove);
   }, [isReduced, reducedMotion]);
 
-  // Continuous ScrollTrigger scrub: Slide 1 -> Slide 2 (Pillars) -> Slide 3 (Auto-looping Events) -> MANY MORE Portal
-  // Uses honest Lenis proximity snap rest points instead of timer-based auto-glide hijacking.
+  // Continuous ScrollTrigger scrub: Slide 1 -> Slide 2 (Pillars) -> Scroll-accelerated Stage 3 Events -> MANY MORE detent & zoom portal
   useEffect(() => {
     const section = sectionRef.current;
     if (!section || isReduced || reducedMotion) return;
 
     let blinkTimer: number | undefined;
     let loopPhase = 0;
+    let scrollSpeedBoost = 0;
     let stage3Envelope = 0;
     let wasTunnelVisible = false;
     const BASE_SPEED = 0.042;
@@ -295,7 +301,10 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
       if (!hasTunnel || document.hidden || stage3Envelope <= 0.005) return;
       const dt = Math.min(0.05, Math.max(0.001, deltaMs / 1000));
       if (!lightboxOpenRef.current) {
-        loopPhase = (((loopPhase + BASE_SPEED * dt) % 1) + 1) % 1;
+        scrollSpeedBoost *= Math.exp(-dt * 5.2);
+        if (Math.abs(scrollSpeedBoost) < 0.0005) scrollSpeedBoost = 0;
+        const effectiveSpeed = BASE_SPEED + scrollSpeedBoost;
+        loopPhase = (((loopPhase + effectiveSpeed * dt) % 1) + 1) % 1;
         updateTunnelFrames(loopPhase, stage3Envelope);
       }
     };
@@ -317,31 +326,221 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
     }
 
     const syncHeaderTheme = (progress: number) => {
-      const wantTheme = progress >= 0.88 ? "day" : "night";
+      const wantTheme = progress >= 0.96 ? "day" : "night";
       if (section.dataset.theme !== wantTheme) {
         section.dataset.theme = wantTheme;
         window.dispatchEvent(new Event("cai-theme-sync"));
       }
     };
 
-    const unregisterSnap = registerSnapProvider("hero", () => {
+    const MANY_MORE_DETENT_PR = 0.845;
+    const DETENT_MAX_Y = 20;
+    const DETENT_MAX_SCALE = 0.075;
+    const DETENT_COOLDOWN_MS = 380;
+    const DETENT_BREAKTHROUGH = 95;
+    const RELEASE_DAMP_MS = 280;
+
+    let detentState: "armed" | "engaged" | "released" = "armed";
+    let detentPull = 0;
+    let detentStretchY = 0;
+    let detentScale = 1;
+    let detentSpringTimer: number | undefined;
+    let detentTween: gsap.core.Tween | null = null;
+    let bypassDetentUntil = 0;
+    let engagedAt = 0;
+    let releasedUntil = 0;
+    let prevPr = 0;
+
+    const getMetrics = () => {
       const rect = section.getBoundingClientRect();
       const sectionTop = rect.top + window.scrollY;
       const scrollable = Math.max(1, section.offsetHeight - window.innerHeight);
-      if (hasTunnel) {
-        return [
-          0,
-          Math.round(sectionTop + 0.26 * scrollable),
-          Math.round(sectionTop + 0.62 * scrollable),
-          Math.round(sectionTop + section.offsetHeight),
-        ];
+      return {
+        sectionTop,
+        scrollable,
+        detentY: Math.round(sectionTop + MANY_MORE_DETENT_PR * scrollable),
+      };
+    };
+
+    const applyManyMoreStretch = (y: number, scale = 1) => {
+      detentStretchY = y;
+      detentScale = scale;
+      const el = manyMoreRubberRef.current;
+      if (!el) return;
+      if (Math.abs(y) < 0.25 && Math.abs(scale - 1) < 0.0005) {
+        detentStretchY = 0;
+        detentScale = 1;
+        el.style.transform = "";
+      } else {
+        el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
       }
-      return [
-        0,
-        Math.round(sectionTop + 0.65 * scrollable),
-        Math.round(sectionTop + section.offsetHeight),
-      ];
-    });
+    };
+
+    const springManyMoreBack = (delayMs = 100, resetPull = true, duration = 0.48) => {
+      window.clearTimeout(detentSpringTimer);
+      detentSpringTimer = window.setTimeout(() => {
+        detentSpringTimer = undefined;
+        detentTween?.kill();
+        if (Math.abs(detentStretchY) < 0.25 && Math.abs(detentScale - 1) < 0.0005) {
+          if (resetPull) detentPull = 0;
+          applyManyMoreStretch(0, 1);
+          return;
+        }
+        const proxy = { y: detentStretchY, s: detentScale };
+        detentTween = gsap.to(proxy, {
+          y: 0,
+          s: 1,
+          duration,
+          ease: "elastic.out(0.92, 0.72)",
+          onUpdate: () => applyManyMoreStretch(proxy.y, proxy.s),
+          onComplete: () => {
+            detentTween = null;
+            if (resetPull) detentPull = 0;
+            applyManyMoreStretch(0, 1);
+          },
+        });
+      }, delayMs);
+    };
+
+    const cancelManyMoreStretchImmediate = () => {
+      window.clearTimeout(detentSpringTimer);
+      detentSpringTimer = undefined;
+      detentTween?.kill();
+      detentTween = null;
+      detentPull = 0;
+      applyManyMoreStretch(0, 1);
+    };
+
+    const bypassDetent = () => {
+      bypassDetentUntil = performance.now() + 1400;
+      detentState = "released";
+      cancelManyMoreStretchImmediate();
+    };
+
+    const onAnchorClick = (e: MouseEvent) => {
+      const target = e.target as Element | null;
+      if (target?.closest('a[href^="#"]')) {
+        bypassDetent();
+      }
+    };
+
+    if (hasTunnel) {
+      document.addEventListener("click", onAnchorClick, true);
+      window.addEventListener("cai-scroll-top", bypassDetent);
+      window.addEventListener("cai-scroll-to", bypassDetent);
+      window.addEventListener("hashchange", bypassDetent);
+    }
+
+    const unregisterInterceptor = hasTunnel
+      ? registerScrollInterceptor("hero-manymore-detent", (data) => {
+          if (
+            data.event.type !== "wheel" ||
+            lightboxOpenRef.current ||
+            performance.now() < bypassDetentUntil
+          ) {
+            return true;
+          }
+          const lenis = getLenis();
+          if (!lenis || lenis.isStopped) return true;
+
+          const { sectionTop, scrollable, detentY } = getMetrics();
+
+          if (detentState === "armed") {
+            if (
+              data.deltaY > 0 &&
+              lenis.scroll >= sectionTop + 0.72 * scrollable &&
+              lenis.scroll <= detentY + 36 &&
+              lenis.targetScroll + data.deltaY >= detentY
+            ) {
+              detentState = "engaged";
+              engagedAt = performance.now();
+              detentPull = 0;
+              if (data.event.cancelable) data.event.preventDefault();
+              if (lenis.scroll < detentY - 12) {
+                lenis.scrollTo(detentY, {
+                  duration: 0.32,
+                  easing: (t) => 1 - Math.pow(1 - t, 3),
+                  lock: false,
+                  force: true,
+                });
+              }
+              const impulse = Math.min(70, Math.abs(lenis.velocity) * 2.5 + data.deltaY * 0.25);
+              applyManyMoreStretch(
+                -rubberband(impulse, DETENT_MAX_Y, 0.55),
+                1 + rubberband(impulse, DETENT_MAX_SCALE, 0.55)
+              );
+              springManyMoreBack(70, true);
+              return false;
+            }
+            return true;
+          }
+
+          if (detentState === "engaged") {
+            if (data.deltaY < -2) {
+              detentState = "armed";
+              detentPull = 0;
+              springManyMoreBack(0, true, 0.35);
+              return true;
+            }
+            if (data.deltaY > 0) {
+              if (data.event.cancelable) data.event.preventDefault();
+              const now = performance.now();
+              detentTween?.kill();
+              detentTween = null;
+
+              if (now - engagedAt < DETENT_COOLDOWN_MS) {
+                const cushion = Math.min(110, detentPull + data.deltaY * 0.45);
+                detentPull = cushion;
+                applyManyMoreStretch(
+                  -rubberband(cushion, DETENT_MAX_Y, 0.55),
+                  1 + rubberband(cushion, DETENT_MAX_SCALE, 0.55)
+                );
+                springManyMoreBack(95, true);
+                return false;
+              }
+
+              detentPull += data.deltaY;
+              if (detentPull >= DETENT_BREAKTHROUGH) {
+                detentState = "released";
+                detentPull = 0;
+                releasedUntil = now + RELEASE_DAMP_MS;
+                springManyMoreBack(0, true, 0.4);
+                lenis.scrollTo(
+                  Math.min(
+                    sectionTop + scrollable,
+                    lenis.scroll + Math.min(90, Math.max(45, data.deltaY * 0.45))
+                  ),
+                  {
+                    duration: 0.32,
+                    easing: (t) => 1 - Math.pow(1 - t, 3),
+                    lock: false,
+                    force: true,
+                  }
+                );
+                return false;
+              }
+
+              applyManyMoreStretch(
+                -rubberband(detentPull, DETENT_MAX_Y, 0.55),
+                1 + rubberband(detentPull, DETENT_MAX_SCALE, 0.55)
+              );
+              springManyMoreBack(100, true);
+              return false;
+            }
+            return false;
+          }
+
+          if (
+            detentState === "released" &&
+            performance.now() < releasedUntil &&
+            data.deltaY > 80
+          ) {
+            data.deltaY = 80;
+          }
+
+          return true;
+        })
+      : () => {};
 
     const ctx = gsap.context(() => {
       if (hasTunnel) {
@@ -356,13 +555,56 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
             invalidateOnRefresh: true,
             onUpdate: (self) => {
               const pr = self.progress;
+              const deltaPx = (pr - prevPr) * Math.max(1, section.offsetHeight - window.innerHeight);
               stage3Envelope =
-                smoothstep(0.42, 0.5, pr) * (1 - smoothstep(0.79, 0.85, pr));
+                smoothstep(0.4, 0.48, pr) * (1 - smoothstep(0.76, 0.81, pr));
+
+              if (stage3Envelope > 0.05 && Math.abs(deltaPx) > 0.1 && !lightboxOpenRef.current) {
+                loopPhase = (((loopPhase + deltaPx * 0.00032) % 1) + 1) % 1;
+                scrollSpeedBoost = Math.max(-0.26, Math.min(0.38, scrollSpeedBoost + deltaPx * 0.0024));
+              }
               updateTunnelFrames(loopPhase, stage3Envelope);
               syncHeaderTheme(pr);
 
+              if (
+                pr < 0.62 ||
+                (pr > 0.97 && performance.now() >= bypassDetentUntil)
+              ) {
+                if (detentState !== "armed") {
+                  detentState = "armed";
+                  cancelManyMoreStretchImmediate();
+                }
+              } else if (
+                detentState === "armed" &&
+                performance.now() >= bypassDetentUntil &&
+                prevPr < MANY_MORE_DETENT_PR &&
+                pr >= MANY_MORE_DETENT_PR &&
+                pr < 0.92
+              ) {
+                const lenis = getLenis();
+                if (lenis && !lenis.isStopped && lenis.velocity > 0.4) {
+                  detentState = "engaged";
+                  engagedAt = performance.now();
+                  detentPull = 0;
+                  const { detentY } = getMetrics();
+                  lenis.scrollTo(detentY, {
+                    duration: 0.34,
+                    easing: (t) => 1 - Math.pow(1 - t, 3),
+                    lock: false,
+                    force: true,
+                  });
+                  const impulse = Math.min(85, lenis.velocity * 3.2);
+                  applyManyMoreStretch(
+                    -rubberband(impulse, DETENT_MAX_Y, 0.55),
+                    1 + rubberband(impulse, DETENT_MAX_SCALE, 0.55)
+                  );
+                  springManyMoreBack(60, true);
+                }
+              }
+              prevPr = pr;
+
               const nextStage: 1 | 2 | 3 | 4 =
-                pr < 0.13 ? 1 : pr < 0.42 ? 2 : pr < 0.84 ? 3 : 4;
+                pr < 0.12 ? 1 : pr < 0.39 ? 2 : pr < 0.78 ? 3 : 4;
               setStage((prev) => {
                 if (prev !== nextStage && nextStage === 2) {
                   setIsBlinking(true);
@@ -371,19 +613,19 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
                 }
                 return prev === nextStage ? prev : nextStage;
               });
-              if ((pr < 0.13 || pr >= 0.41) && openGoalIdRef.current !== null) {
+              if ((pr < 0.12 || pr >= 0.38) && openGoalIdRef.current !== null) {
                 setOpenGoalId(null);
               }
             },
           },
         });
 
-        // SLIDE 1 -> SLIDE 2 (0.01..0.19): Crisp exit and horizon settle
+        // SLIDE 1 -> SLIDE 2 (0.01..0.16): Crisp exit and horizon settle
         if (stage1TitleRef.current) {
           tl.fromTo(
             stage1TitleRef.current,
             { y: 0, opacity: 1 },
-            { y: -18, opacity: 0, duration: 0.08, ease: "power2.inOut" },
+            { y: -18, opacity: 0, duration: 0.07, ease: "power2.inOut" },
             0.01
           );
         }
@@ -391,7 +633,7 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
           tl.fromTo(
             bottomDockRef.current,
             { y: 0, opacity: 1 },
-            { y: 40, opacity: 0, duration: 0.09, ease: "power2.inOut" },
+            { y: 40, opacity: 0, duration: 0.08, ease: "power2.inOut" },
             0.01
           );
         }
@@ -399,7 +641,7 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
           tl.fromTo(
             leftWingRef.current,
             { x: 0, opacity: 1 },
-            { x: -100, opacity: 0, duration: 0.09, ease: "power2.inOut" },
+            { x: -100, opacity: 0, duration: 0.08, ease: "power2.inOut" },
             0.02
           );
         }
@@ -407,7 +649,7 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
           tl.fromTo(
             rightWingRef.current,
             { x: 0, opacity: 1 },
-            { x: 100, opacity: 0, duration: 0.09, ease: "power2.inOut" },
+            { x: 100, opacity: 0, duration: 0.08, ease: "power2.inOut" },
             0.02
           );
         }
@@ -415,7 +657,7 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
           tl.fromTo(
             orbitRingRef.current,
             { yPercent: 0, scale: 1, opacity: 1 },
-            { yPercent: -65, scale: 2.2, opacity: 0, duration: 0.1, ease: "power2.inOut" },
+            { yPercent: -65, scale: 2.2, opacity: 0, duration: 0.09, ease: "power2.inOut" },
             0.02
           );
         }
@@ -423,7 +665,7 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
           tl.fromTo(
             discWrapRef.current,
             { y: "0vh", scale: 1, opacity: 1 },
-            { y: "44vh", scale: 2.0, opacity: 1, duration: 0.14, ease: "power2.inOut" },
+            { y: "44vh", scale: 2.0, opacity: 1, duration: 0.13, ease: "power2.inOut" },
             0.02
           );
         }
@@ -431,32 +673,32 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
           tl.fromTo(
             stage2TopRef.current,
             { opacity: 0, y: 30 },
-            { opacity: 1, y: 0, duration: 0.08, ease: "power2.out" },
-            0.11
+            { opacity: 1, y: 0, duration: 0.07, ease: "power2.out" },
+            0.09
           );
         }
         if (horizonArcRef.current) {
           tl.fromTo(
             horizonArcRef.current,
             { opacity: 0, y: 80, scale: 0.92 },
-            { opacity: 1, y: 0, scale: 1, duration: 0.08, ease: "power2.out" },
-            0.11
+            { opacity: 1, y: 0, scale: 1, duration: 0.07, ease: "power2.out" },
+            0.09
           );
         }
 
-        // SLIDE 2 HOLD (0.19..0.36) -> SLIDE 3 (0.38..0.47)
+        // SLIDE 2 HOLD (0.16..0.34) -> SLIDE 3 (0.34..0.44)
         if (stage2TopRef.current) {
           tl.to(
             stage2TopRef.current,
             { opacity: 0, y: -26, duration: 0.07, ease: "power2.inOut", immediateRender: false },
-            0.38
+            0.34
           );
         }
         if (horizonArcRef.current) {
           tl.to(
             horizonArcRef.current,
             { opacity: 0, y: 24, scale: 0.88, duration: 0.07, ease: "power2.inOut", immediateRender: false },
-            0.38
+            0.34
           );
         }
         if (coronaWrapRef.current) {
@@ -464,24 +706,24 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
             coronaWrapRef.current,
             { opacity: 1 },
             { opacity: 0.18, duration: 0.09, ease: "power2.inOut" },
-            0.38
+            0.34
           );
           tl.to(
             coronaWrapRef.current,
-            { opacity: 0, duration: 0.06, ease: "power2.inOut", immediateRender: false },
-            0.78
+            { opacity: 0, duration: 0.04, ease: "power2.inOut", immediateRender: false },
+            0.76
           );
         }
         if (discWrapRef.current) {
           tl.to(
             discWrapRef.current,
             { y: "0vh", scale: 1.35, opacity: 0.22, duration: 0.09, ease: "power2.inOut", immediateRender: false },
-            0.38
+            0.34
           );
           tl.to(
             discWrapRef.current,
-            { opacity: 0, duration: 0.06, ease: "power2.inOut", immediateRender: false },
-            0.8
+            { opacity: 0, duration: 0.04, ease: "power2.inOut", immediateRender: false },
+            0.76
           );
         }
         if (portalRingRef.current) {
@@ -489,27 +731,27 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
             portalRingRef.current,
             { scale: 1.65, opacity: 0 },
             { scale: 1.48, opacity: 0.26, duration: 0.09, ease: "power2.inOut" },
-            0.39
+            0.35
           );
           tl.to(
             portalRingRef.current,
-            { opacity: 0, duration: 0.06, ease: "power2.inOut", immediateRender: false },
-            0.8
+            { opacity: 0, duration: 0.04, ease: "power2.inOut", immediateRender: false },
+            0.76
           );
         }
 
-        // SLIDE 3: Auto-flowing 3D Event Showcase (0.42..0.85)
+        // SLIDE 3: Auto-flowing 3D Event Showcase (0.40..0.81)
         if (tunnelGlowRef.current) {
           tl.fromTo(
             tunnelGlowRef.current,
             { opacity: 0, scale: 0.78 },
             { opacity: 0.78, scale: 1, duration: 0.07, ease: "power2.out" },
-            0.42
+            0.4
           );
           tl.to(
             tunnelGlowRef.current,
-            { opacity: 0, scale: 1.18, duration: 0.05, ease: "power2.in", immediateRender: false },
-            0.8
+            { opacity: 0, scale: 1.18, duration: 0.04, ease: "power2.in", immediateRender: false },
+            0.76
           );
         }
         if (tunnelHeaderRef.current) {
@@ -517,48 +759,48 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
             tunnelHeaderRef.current,
             { opacity: 0, scale: 0.94, y: 18 },
             { opacity: 1, scale: 1, y: 0, duration: 0.07, ease: "power2.out" },
-            0.43
+            0.41
           );
           tl.to(
             tunnelHeaderRef.current,
-            { opacity: 0, y: -22, scale: 0.96, duration: 0.05, ease: "power2.in", immediateRender: false },
-            0.8
+            { opacity: 0, y: -22, scale: 0.96, duration: 0.04, ease: "power2.in", immediateRender: false },
+            0.76
           );
         }
 
-        // OUT TRANSITION (0.84..0.99): "MANY MORE" knockout portal opens straight into Daylight Act II
+        // OUT TRANSITION (0.78..0.99): "MANY MORE" lands at full scale (0.835..0.855 detent), then zooms open into Daylight Act II
         if (manyMoreLayerRef.current) {
           tl.fromTo(
             manyMoreLayerRef.current,
             { autoAlpha: 0 },
-            { autoAlpha: 1, duration: 0.035, ease: "power2.out" },
-            0.84
+            { autoAlpha: 1, duration: 0.04, ease: "power2.out" },
+            0.78
           );
         }
         if (manyMoreMaskRef.current) {
           tl.fromTo(
             manyMoreMaskRef.current,
             { scale: 0.62, opacity: 1 },
-            { scale: 1, opacity: 1, duration: 0.045, ease: "back.out(1.2)" },
-            0.84
+            { scale: 1, opacity: 1, duration: 0.055, ease: "back.out(1.2)" },
+            0.78
           );
           tl.to(
             manyMoreMaskRef.current,
-            { scale: 20, duration: 0.09, ease: "power3.in", immediateRender: false },
-            0.885
+            { scale: 20, duration: 0.105, ease: "power3.in", immediateRender: false },
+            0.855
           );
           tl.to(
             manyMoreMaskRef.current,
-            { opacity: 0, duration: 0.035, ease: "power2.in", immediateRender: false },
-            0.95
+            { opacity: 0, duration: 0.045, ease: "power2.in", immediateRender: false },
+            0.94
           );
         }
         if (manyMoreBloomRef.current) {
           tl.fromTo(
             manyMoreBloomRef.current,
             { scale: 0.15, opacity: 0 },
-            { scale: 18, opacity: 1, duration: 0.065, ease: "power3.in" },
-            0.92
+            { scale: 18, opacity: 1, duration: 0.075, ease: "power3.in" },
+            0.91
           );
         }
 
@@ -646,7 +888,14 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
     }, section);
 
     return () => {
-      unregisterSnap();
+      unregisterInterceptor();
+      cancelManyMoreStretchImmediate();
+      if (hasTunnel) {
+        document.removeEventListener("click", onAnchorClick, true);
+        window.removeEventListener("cai-scroll-top", bypassDetent);
+        window.removeEventListener("cai-scroll-to", bypassDetent);
+        window.removeEventListener("hashchange", bypassDetent);
+      }
       section.dataset.theme = "night";
       window.clearTimeout(blinkTimer);
       window.removeEventListener("resize", onResize);
@@ -1142,73 +1391,72 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 z-55 overflow-hidden bg-day-50 opacity-0 will-change-transform"
             >
-              {/* Composed Daylight destination revealed through the cutout letters */}
+              {/* Composed Daylight destination revealed cleanly through the cutout letters */}
               <div
-                className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center"
+                aria-hidden="true"
+                className="absolute inset-0"
                 style={{
                   background:
-                    "radial-gradient(circle at 50% 45%, var(--color-day-white) 0%, var(--color-day-50) 68%, var(--color-day-100) 100%)",
+                    "radial-gradient(circle at 50% 48%, var(--color-day-white) 0%, var(--color-day-50) 72%, var(--color-day-100) 100%)",
                 }}
-              >
-                <span className="h-[2px] w-10 bg-gold-500" />
-                <p className="mt-4 text-sm font-semibold tracking-[0.08em] text-ink-dark">
-                  {SITE_INFO.tagline}
-                </p>
-                <p className="mt-1.5 font-mono text-xs text-ink-dark-muted">
-                  {SITE_INFO.coordinates}
-                </p>
-              </div>
+              />
 
               {/* Knockout SVG mask zooming open through "MANY MORE" */}
               <div
                 ref={manyMoreMaskRef}
                 className="absolute inset-0 origin-center will-change-transform"
               >
-                <svg
-                  viewBox="0 0 1440 900"
-                  preserveAspectRatio="xMidYMid slice"
-                  className="h-full w-full"
+                <div
+                  ref={manyMoreRubberRef}
+                  data-manymore-rubberband=""
+                  className="h-full w-full origin-center"
                 >
-                  <defs>
-                    <mask id="cai-many-more-mask">
-                      <rect width="1440" height="900" fill="white" />
-                      <text
-                        x="720"
-                        y="390"
-                        textAnchor="middle"
-                        dominantBaseline="central"
-                        fill="black"
-                        style={{
-                          fontSize: 156,
-                          fontWeight: 900,
-                          letterSpacing: "-0.04em",
-                        }}
-                      >
-                        MANY
-                      </text>
-                      <text
-                        x="720"
-                        y="530"
-                        textAnchor="middle"
-                        dominantBaseline="central"
-                        fill="black"
-                        style={{
-                          fontSize: 156,
-                          fontWeight: 900,
-                          letterSpacing: "-0.04em",
-                        }}
-                      >
-                        MORE
-                      </text>
-                    </mask>
-                  </defs>
-                  <rect
-                    width="1440"
-                    height="900"
-                    className="fill-night-950"
-                    mask="url(#cai-many-more-mask)"
-                  />
-                </svg>
+                  <svg
+                    viewBox="0 0 1440 900"
+                    preserveAspectRatio="xMidYMid slice"
+                    className="h-full w-full"
+                  >
+                    <defs>
+                      <mask id="cai-many-more-mask">
+                        <rect width="1440" height="900" fill="white" />
+                        <text
+                          x="720"
+                          y="390"
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          fill="black"
+                          style={{
+                            fontSize: 156,
+                            fontWeight: 900,
+                            letterSpacing: "-0.04em",
+                          }}
+                        >
+                          MANY
+                        </text>
+                        <text
+                          x="720"
+                          y="530"
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          fill="black"
+                          style={{
+                            fontSize: 156,
+                            fontWeight: 900,
+                            letterSpacing: "-0.04em",
+                          }}
+                        >
+                          MORE
+                        </text>
+                      </mask>
+                    </defs>
+                    <rect
+                      width="1440"
+                      height="900"
+                      className="fill-night-950"
+                      mask="url(#cai-many-more-mask)"
+                    />
+                  </svg>
+                </div>
               </div>
 
               {/* Soft Daylight bloom expanding from inside the text for a zero-seam handoff */}

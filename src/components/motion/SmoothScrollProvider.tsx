@@ -12,6 +12,7 @@ import {
   getLenis,
   isScrollLocked,
   refreshSnapPoints,
+  runScrollInterceptors,
   setSmoothScrollInstances,
 } from "@/lib/smooth-scroll";
 
@@ -49,12 +50,13 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
       smoothWheel: true,
       allowNestedScroll: true,
       stopInertiaOnNavigate: true,
+      virtualScroll: (data) => runScrollInterceptors(data),
     });
 
     const snap = new Snap(lenis, {
       type: "proximity",
-      distanceThreshold: "28%",
-      debounce: 180,
+      distanceThreshold: "10%",
+      debounce: 240,
       duration: 0.65,
       easing: (t) => 1 - Math.pow(1 - t, 4),
     });
