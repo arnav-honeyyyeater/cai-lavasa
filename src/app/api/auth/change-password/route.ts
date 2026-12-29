@@ -11,7 +11,13 @@ import {
   SESSION_COOKIE_NAME,
   verifyPassword,
 } from "@/lib/auth";
-import { getClientIp, requireApiRole, writeAuditLog } from "@/lib/security";
+import {
+  getClientIp,
+  isRateLimited,
+  recordAttempt,
+  requireApiRole,
+  writeAuditLog,
+} from "@/lib/security";
 
 const schema = z.object({
   currentPassword: z.string().min(4).max(128),
@@ -22,7 +28,9 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const auth = await requireApiRole(req, ["root", "documentation", "newsletter"]);
+  const auth = await requireApiRole(req, ["root", "documentation", "newsletter"], {
+    allowPendingPasswordChange: true,
+  });
   if ("error" in auth) return auth.error;
 
   const parsed = schema.safeParse(await req.json().catch(() => null));
@@ -30,6 +38,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message || "Invalid password input." },
       { status: 400 }
+    );
+  }
+
+  if (parsed.data.newPassword === parsed.data.currentPassword) {
+    return NextResponse.json(
+      { error: "New password must be different from your current password." },
+      { status: 400 }
+    );
+  }
+
+  const rateKey = `pwchange:${auth.user.id}`;
+  if (await isRateLimited(rateKey, 5, 15)) {
+    return NextResponse.json(
+      { error: "Too many failed password attempts. Try again in 15 minutes." },
+      { status: 429 }
     );
   }
 
@@ -41,8 +64,10 @@ export async function POST(req: NextRequest) {
     .limit(1);
 
   if (!record || !verifyPassword(parsed.data.currentPassword, record.passwordHash)) {
+    await recordAttempt(rateKey, false);
     return NextResponse.json({ error: "Current password is incorrect." }, { status: 401 });
   }
+  await recordAttempt(rateKey, true);
 
   await db
     .update(adminUsers)

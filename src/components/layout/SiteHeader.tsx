@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { List, X, ArrowUpRight } from "@phosphor-icons/react";
 import { NAV_ITEMS, SITE_INFO } from "@/content/site";
 import { useIntroPhase } from "@/lib/intro-phase";
+import { acquireScrollLock } from "@/lib/smooth-scroll";
 
 interface SiteHeaderProps {
   defaultTheme?: "night" | "day";
@@ -59,19 +60,20 @@ export function SiteHeader({
     window.addEventListener("scroll", scheduleSample, { passive: true });
     window.addEventListener("resize", scheduleSample, { passive: true });
     window.addEventListener("cai-scroll-top", onScrollTop);
+    window.addEventListener("cai-theme-sync", scheduleSample);
 
     return () => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       window.removeEventListener("scroll", scheduleSample);
       window.removeEventListener("resize", scheduleSample);
       window.removeEventListener("cai-scroll-top", onScrollTop);
+      window.removeEventListener("cai-theme-sync", scheduleSample);
     };
   }, [transparentOnTop, pathname]);
 
   useEffect(() => {
     if (!drawerOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseLock = acquireScrollLock("site-drawer");
     closeBtnRef.current?.focus();
 
     const onKey = (e: KeyboardEvent) => {
@@ -82,7 +84,7 @@ export function SiteHeader({
     };
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      releaseLock();
       window.removeEventListener("keydown", onKey);
     };
   }, [drawerOpen]);
@@ -91,6 +93,7 @@ export function SiteHeader({
   const hiddenDuringSky = syncWithIntro && introPhase === "sky";
 
   const isNavActive = (href: string) => {
+    if (href === "/tools") return pathname === "/tools" || pathname.startsWith("/tools/");
     if (href === "/#news") return pathname === "/news" || pathname.startsWith("/news/");
     if (href === "/#people") return pathname === "/team" || pathname.startsWith("/team/");
     if (href === "/#newsletter") return pathname.startsWith("/newsletter");
@@ -192,7 +195,7 @@ export function SiteHeader({
           role="dialog"
           aria-modal="true"
           aria-label="Site navigation"
-          className="fixed inset-0 z-50 flex flex-col bg-night-950 px-6 py-5 text-ink-light lg:hidden"
+          className="fixed inset-0 z-50 flex flex-col overflow-y-auto overscroll-contain bg-night-950 px-6 py-5 text-ink-light lg:hidden"
         >
           <div className="flex items-center justify-between">
             <span className="font-mono text-xs tracking-[0.08em] text-gold-400 uppercase">

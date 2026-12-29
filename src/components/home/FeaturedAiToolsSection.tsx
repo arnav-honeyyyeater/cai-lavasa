@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Pause, Play } from "@phosphor-icons/react";
 import {
   AI_TOOLS,
   FEATURED_RECOMMENDED_TOOLS,
@@ -10,8 +11,11 @@ import {
   type AiToolItem,
 } from "@/content/ai-tools";
 import { AiToolLogo } from "@/components/tools/AiToolLogo";
+import { KineticText } from "@/components/motion/KineticText";
+import { Button } from "@/components/ui/Button";
+import { EASE_OUT } from "@/lib/intro-phase";
 
-const AUTO_SWAP_MS = 2000;
+const AUTO_SWAP_MS = 6000;
 const CARDS_PER_PAGE = 3;
 
 const HOME_FILTER_CATEGORIES: readonly AiToolCategory[] = [
@@ -43,88 +47,131 @@ const SHORT_CATEGORY_LABELS: Partial<Record<AiToolCategory, string>> = {
 };
 
 const emptySubscribe = () => () => {};
+const subscribeVisibility = (onChange: () => void) => {
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
+};
+const getTabHidden = () => (typeof document === "undefined" ? false : document.hidden);
+const getTabHiddenServer = () => false;
 
-function getCategoryPillTone(accent: AiToolItem["accent"]): string {
+function getCategoryBadgeTone(accent: AiToolItem["accent"]): string {
   if (accent === "cobalt") {
-    return "bg-cobalt-500/12 text-cobalt-700 border-cobalt-500/20";
+    return "bg-cobalt-500/12 text-cobalt-700 border-cobalt-500/25";
   }
   if (accent === "gold") {
-    return "bg-gold-500/15 text-gold-700 border-gold-500/25";
+    return "bg-gold-500/15 text-gold-700 border-gold-500/30";
   }
-  return "bg-night-950/8 text-night-950 border-night-950/15";
+  return "bg-night-950/8 text-ink-dark border-ink-dark/18";
 }
 
-function getCardGlowTone(accent: AiToolItem["accent"]): string {
-  if (accent === "cobalt") {
-    return "from-cobalt-500/12 via-transparent to-transparent";
-  }
-  if (accent === "gold") {
-    return "from-gold-500/15 via-transparent to-transparent";
-  }
-  return "from-night-950/8 via-transparent to-transparent";
+function getAccentBarTone(accent: AiToolItem["accent"]): string {
+  if (accent === "cobalt") return "bg-cobalt-500";
+  if (accent === "gold") return "bg-gold-500";
+  return "bg-night-950";
 }
 
 function CategoryIcon({ category }: { category: "All" | AiToolCategory }) {
   if (category === "All") {
     return (
       <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <rect x="2" y="2" width="5" height="5" rx="1.2" stroke="currentColor" strokeWidth="1.4" />
-        <rect x="9" y="2" width="5" height="5" rx="1.2" stroke="currentColor" strokeWidth="1.4" />
-        <rect x="2" y="9" width="5" height="5" rx="1.2" stroke="currentColor" strokeWidth="1.4" />
-        <rect x="9" y="9" width="5" height="5" rx="1.2" stroke="currentColor" strokeWidth="1.4" />
+        <rect x="2" y="2" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.4" />
+        <rect x="9" y="2" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.4" />
+        <rect x="2" y="9" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.4" />
+        <rect x="9" y="9" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.4" />
       </svg>
     );
   }
   if (category === "Coding & Software Development") {
     return (
       <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5M9 3.5 7 12.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+        <path
+          d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5M9 3.5 7 12.5"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </svg>
     );
   }
   if (category === "Conversational AI & Assistants") {
     return (
       <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path d="M3 4.2A1.7 1.7 0 0 1 4.7 2.5h6.6A1.7 1.7 0 0 1 13 4.2v5.1A1.7 1.7 0 0 1 11.3 11H6.6L3.5 13.5V11H4.7A1.7 1.7 0 0 1 3 9.3V4.2Z" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
+        <path
+          d="M3 4.2A1.7 1.7 0 0 1 4.7 2.5h6.6A1.7 1.7 0 0 1 13 4.2v5.1A1.7 1.7 0 0 1 11.3 11H6.6L3.5 13.5V11H4.7A1.7 1.7 0 0 1 3 9.3V4.2Z"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinejoin="round"
+        />
       </svg>
     );
   }
   if (category === "Image Generation & Editing") {
     return (
       <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.8" stroke="currentColor" strokeWidth="1.35" />
+        <rect x="2.2" y="2.8" width="11.6" height="10.4" rx="1.4" stroke="currentColor" strokeWidth="1.35" />
         <circle cx="5.6" cy="6.1" r="1.1" fill="currentColor" />
-        <path d="m3.5 11.5 3.1-3.1 2.2 2.1 2-2.2 3 3.2" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
+        <path
+          d="m3.5 11.5 3.1-3.1 2.2 2.1 2-2.2 3 3.2"
+          stroke="currentColor"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </svg>
     );
   }
   if (category === "Video Generation & Editing") {
     return (
       <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <rect x="2" y="3.2" width="12" height="9.6" rx="1.8" stroke="currentColor" strokeWidth="1.35" />
+        <rect x="2" y="3.2" width="12" height="9.6" rx="1.4" stroke="currentColor" strokeWidth="1.35" />
         <path d="m6.5 5.8 4 2.2-4 2.2V5.8Z" fill="currentColor" />
       </svg>
     );
   }
   return (
     <svg className="h-3.5 w-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M3 8v0M5.5 5.5v5M8 3.5v9M10.5 5.5v5M13 8v0" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <path
+        d="M3 8v0M5.5 5.5v5M8 3.5v9M10.5 5.5v5M13 8v0"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
 
 export function FeaturedAiToolsSection() {
+  const sectionRef = useRef<HTMLElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
     () => false
   );
-  const reducedMotion = mounted ? Boolean(prefersReducedMotion) : false;
+  const reducedMotion = mounted && Boolean(prefersReducedMotion);
 
   const [selectedCategory, setSelectedCategory] = useState<"All" | AiToolCategory>("All");
   const [pageIndex, setPageIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
+  const [hoverOrFocusPaused, setHoverOrFocusPaused] = useState(false);
+  const [isInView, setIsInView] = useState(false);
+  const isTabHidden = useSyncExternalStore(
+    subscribeVisibility,
+    getTabHidden,
+    getTabHiddenServer
+  );
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      ([entry]) => setIsInView(Boolean(entry?.isIntersecting)),
+      { threshold: 0.15 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   const categoryCounts = useMemo(() => {
     const counts = new Map<AiToolCategory, number>();
@@ -169,13 +216,21 @@ export function FeaturedAiToolsSection() {
     setPageIndex((prev) => (prev - 1 + totalPages) % totalPages);
   }, [totalPages]);
 
+  const autoPlayActive =
+    !reducedMotion &&
+    !userPaused &&
+    !hoverOrFocusPaused &&
+    isInView &&
+    !isTabHidden &&
+    totalPages > 1;
+
   useEffect(() => {
-    if (reducedMotion || isPaused || totalPages <= 1) return;
+    if (!autoPlayActive) return;
     const timer = window.setInterval(() => {
       setPageIndex((prev) => (prev + 1) % totalPages);
     }, AUTO_SWAP_MS);
     return () => window.clearInterval(timer);
-  }, [reducedMotion, isPaused, totalPages]);
+  }, [autoPlayActive, totalPages]);
 
   const handleCategoryChange = (cat: "All" | AiToolCategory) => {
     setSelectedCategory(cat);
@@ -185,65 +240,61 @@ export function FeaturedAiToolsSection() {
   return (
     <section
       id="ai-tools"
+      ref={sectionRef}
+      data-theme="day"
       aria-labelledby="featured-ai-tools-heading"
-      className="relative overflow-hidden bg-day-white py-20 text-ink-light md:py-28"
+      className="relative overflow-hidden border-t border-ink-dark/10 bg-day-white py-20 text-ink-dark sm:py-24"
     >
-      {/* Subtle orbital arc accents matching CAI visual identity */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-44 -right-32 h-[420px] w-[420px] rounded-full border border-gold-500/20"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-28 -right-12 h-[320px] w-[320px] rounded-full border border-night-950/8"
-      />
-
-      <div className="relative mx-auto max-w-7xl px-6 lg:px-10">
+      <div className="mx-auto max-w-[1320px] px-4 sm:px-8">
         {/* Header row */}
-        <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
+        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div className="max-w-2xl">
-            <p className="font-sans text-xs font-semibold tracking-[0.22em] text-gold-700 uppercase">
-              / Explore the ecosystem
-            </p>
-            <h2
-              id="featured-ai-tools-heading"
-              className="mt-3 font-display text-4xl font-semibold tracking-tight sm:text-5xl"
-            >
-              <span className="text-night-950">Featured</span>{" "}
-              <span className="text-gold-500">AI Tools</span>
-            </h2>
-            <p className="mt-3 text-base leading-relaxed text-ink-light-muted sm:text-lg">
-              Discover powerful AI models, platforms and tools for every workflow:
-              coding, research, creativity and more.
+            <KineticText
+              as="h2"
+              tone="day"
+              text="Featured AI Tools"
+              className="text-4xl font-bold leading-[1.06] tracking-tight text-ink-dark sm:text-5xl"
+            />
+            <p className="mt-3 max-w-[58ch] text-base leading-relaxed text-ink-dark-muted">
+              Curated models, developer platforms, and creative utilities mapped inside the CAI AI
+              Atlas across research, coding, image, video, and audio workflows.
             </p>
           </div>
 
-          <div className="shrink-0 md:pt-4">
-            <Link
-              href="/tools"
-              className="inline-flex items-center gap-2 rounded-full border border-gold-500/50 bg-day-white px-5 py-2.5 text-sm font-medium text-night-950 shadow-sm transition-all duration-200 hover:border-gold-500 hover:bg-gold-500/10"
-            >
-              <span>View More AI Tools</span>
-              <span aria-hidden="true" className="text-xs">
-                ↗
-              </span>
-            </Link>
+          <div className="shrink-0">
+            <Button href="/tools" variant="primary" tone="day">
+              Explore AI Atlas
+              <ArrowUpRight size={14} weight="bold" />
+            </Button>
           </div>
         </div>
 
-        {/* Category filter pills */}
-        <div className="mt-8 flex flex-wrap items-center gap-2.5">
+        {/* Architectural category filter tabs */}
+        <div
+          role="tablist"
+          aria-label="Filter featured AI tools by category"
+          className="mt-8 flex flex-wrap items-center gap-2 border-b border-ink-dark/10 pb-6"
+        >
           <button
             type="button"
+            role="tab"
+            aria-selected={selectedCategory === "All"}
             onClick={() => handleCategoryChange("All")}
-            className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition-all duration-200 sm:text-sm ${
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-[2px] border px-3.5 py-2 text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt-500 ${
               selectedCategory === "All"
-                ? "border-night-950 bg-night-950 text-day-white shadow-sm"
-                : "border-ink-light/12 bg-day-white text-ink-light hover:border-night-950/30 hover:bg-day-50"
+                ? "border-night-950 bg-night-950 text-ink-light"
+                : "border-ink-dark/14 bg-day-50 text-ink-dark hover:border-night-950/40 hover:bg-day-100"
             }`}
           >
             <CategoryIcon category="All" />
-            <span>All ({AI_TOOLS.length})</span>
+            <span>Featured</span>
+            <span
+              className={`font-mono text-[11px] ${
+                selectedCategory === "All" ? "text-gold-400" : "text-ink-dark-muted"
+              }`}
+            >
+              {AI_TOOLS.length}
+            </span>
           </button>
 
           {HOME_FILTER_CATEGORIES.map((category) => {
@@ -254,16 +305,23 @@ export function FeaturedAiToolsSection() {
               <button
                 key={category}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => handleCategoryChange(category)}
-                className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-medium transition-all duration-200 sm:text-sm ${
+                className={`inline-flex cursor-pointer items-center gap-2 rounded-[2px] border px-3.5 py-2 text-xs font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt-500 ${
                   active
-                    ? "border-night-950 bg-night-950 text-day-white shadow-sm"
-                    : "border-ink-light/12 bg-day-white text-ink-light hover:border-night-950/30 hover:bg-day-50"
+                    ? "border-night-950 bg-night-950 text-ink-light"
+                    : "border-ink-dark/14 bg-day-50 text-ink-dark hover:border-night-950/40 hover:bg-day-100"
                 }`}
               >
                 <CategoryIcon category={category} />
-                <span>
-                  {shortLabel} ({count})
+                <span>{shortLabel}</span>
+                <span
+                  className={`font-mono text-[11px] ${
+                    active ? "text-gold-400" : "text-ink-dark-muted"
+                  }`}
+                >
+                  {count}
                 </span>
               </button>
             );
@@ -271,166 +329,116 @@ export function FeaturedAiToolsSection() {
 
           <Link
             href="/tools"
-            className="inline-flex items-center gap-1.5 rounded-full border border-ink-light/12 bg-day-white px-4 py-2 text-xs font-medium text-ink-light transition-all duration-200 hover:border-gold-500/50 hover:text-night-950 sm:text-sm"
+            className="inline-flex items-center gap-1.5 rounded-[2px] border border-gold-500/45 bg-day-white px-3.5 py-2 text-xs font-semibold text-gold-700 transition-colors duration-200 hover:border-gold-700 hover:bg-gold-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt-500"
           >
-            <span>More Categories</span>
-            <span aria-hidden="true" className="text-xs">
-              ↗
-            </span>
+            <span>All {AI_TOOLS.length} tools</span>
+            <ArrowUpRight size={13} weight="bold" />
           </Link>
         </div>
 
-        {/* 3-card sliding carousel */}
+        {/* Carousel region with calm pause-on-hover/focus behavior */}
         <div
-          className="relative mt-8"
-          onMouseEnter={() => setIsPaused(true)}
-          onMouseLeave={() => setIsPaused(false)}
-          onFocusCapture={() => setIsPaused(true)}
-          onBlurCapture={() => setIsPaused(false)}
+          className="mt-8"
+          onPointerEnter={() => setHoverOrFocusPaused(true)}
+          onPointerLeave={() => setHoverOrFocusPaused(false)}
+          onFocusCapture={() => setHoverOrFocusPaused(true)}
+          onBlurCapture={() => setHoverOrFocusPaused(false)}
         >
-          {/* Left arrow */}
-          <button
-            type="button"
-            onClick={goToPrev}
-            aria-label="Previous AI tools"
-            className="absolute top-1/2 -left-3 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-ink-light/12 bg-day-white text-night-950 shadow-md transition-all duration-200 hover:scale-105 hover:border-night-950/30 md:inline-flex lg:-left-5"
-          >
-            <span aria-hidden="true">←</span>
-          </button>
-
-          {/* Right arrow */}
-          <button
-            type="button"
-            onClick={goToNext}
-            aria-label="Next AI tools"
-            className="absolute top-1/2 -right-3 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full border border-ink-light/12 bg-day-white text-night-950 shadow-md transition-all duration-200 hover:scale-105 hover:border-night-950/30 md:inline-flex lg:-right-5"
-          >
-            <span aria-hidden="true">→</span>
-          </button>
-
-          <div className="overflow-hidden py-2">
+          <div className="overflow-hidden">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={`${selectedCategory}-${safePageIndex}`}
-                initial={reducedMotion ? { opacity: 1 } : { opacity: 0, x: 56 }}
+                initial={reducedMotion ? { opacity: 1 } : { opacity: 0, x: 24 }}
                 animate={{ opacity: 1, x: 0 }}
-                exit={reducedMotion ? { opacity: 1 } : { opacity: 0, x: -56 }}
+                exit={reducedMotion ? { opacity: 1 } : { opacity: 0, x: -24 }}
                 transition={{
-                  duration: reducedMotion ? 0.01 : 0.42,
-                  ease: [0.22, 1, 0.36, 1],
+                  duration: reducedMotion ? 0 : 0.34,
+                  ease: EASE_OUT,
                 }}
-                className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
+                className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
               >
                 {visibleTools.map((tool, cardIdx) => {
                   const categoryLabel =
                     SHORT_CATEGORY_LABELS[tool.category] ?? tool.category;
+                  const isOrphanAtMd = visibleTools.length === 3 && cardIdx === 2;
                   return (
                     <article
                       key={tool.id}
-                      className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-ink-light/10 bg-day-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-gold-500/40 hover:shadow-md"
+                      className={`group relative flex flex-col justify-between overflow-hidden rounded-[2px] border border-ink-dark/14 bg-day-white p-6 transition-all duration-300 hover:-translate-y-0.5 hover:border-night-950/45 hover:shadow-[0_12px_28px_rgba(10,21,48,0.08)] ${
+                        isOrphanAtMd ? "md:col-span-2 lg:col-span-1" : ""
+                      }`}
                     >
-                      {/* Subtle top-right gradient wash */}
+                      {/* Crisp 2px top accent rule */}
                       <div
                         aria-hidden="true"
-                        className={`pointer-events-none absolute inset-0 bg-gradient-to-bl ${getCardGlowTone(
-                          tool.accent
-                        )} opacity-80`}
+                        className={`absolute inset-x-0 top-0 h-[2px] ${getAccentBarTone(tool.accent)}`}
                       />
 
-                      <div className="relative">
-                        {/* Category pill */}
+                      <div>
+                        {/* Category badge */}
                         <span
-                          className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium ${getCategoryPillTone(
+                          className={`inline-flex items-center rounded-[2px] border px-2.5 py-1 font-mono text-[11px] font-semibold ${getCategoryBadgeTone(
                             tool.accent
                           )}`}
                         >
                           {categoryLabel}
                         </span>
 
-                        {/* Logo + Name + Maker with staggered text transition */}
+                        {/* Logo plinth + Name + Maker */}
                         <div className="mt-5 flex items-start gap-4">
-                          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-ink-light/10 bg-day-white p-2.5 shadow-sm">
+                          <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-[2px] border border-ink-dark/12 bg-day-50 p-2">
                             <AiToolLogo
                               id={tool.id}
                               name={tool.name}
                               url={tool.url}
-                              className="h-9 w-9"
+                              className="h-8 w-8"
                             />
                           </div>
-                          <motion.div
-                            initial={
-                              reducedMotion ? false : { opacity: 0, y: 6 }
-                            }
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{
-                              duration: reducedMotion ? 0.01 : 0.32,
-                              delay: reducedMotion ? 0 : 0.05 * cardIdx,
-                              ease: [0.22, 1, 0.36, 1],
-                            }}
-                            className="min-w-0"
-                          >
-                            <h3 className="truncate font-display text-xl font-semibold text-night-950">
+                          <div className="min-w-0">
+                            <h3 className="truncate text-xl font-bold tracking-tight text-ink-dark">
                               {tool.name}
                             </h3>
-                            <p className="mt-0.5 truncate text-sm text-ink-light-muted">
+                            <p className="mt-0.5 truncate text-sm text-ink-dark-muted">
                               {tool.maker}
                             </p>
-                          </motion.div>
+                          </div>
                         </div>
 
-                        {/* Description with text transition */}
-                        <motion.p
-                          initial={
-                            reducedMotion ? false : { opacity: 0, y: 6 }
-                          }
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{
-                            duration: reducedMotion ? 0.01 : 0.34,
-                            delay: reducedMotion ? 0 : 0.06 + 0.04 * cardIdx,
-                            ease: [0.22, 1, 0.36, 1],
-                          }}
-                          className="mt-4 line-clamp-2 text-sm leading-relaxed text-ink-light-muted"
-                        >
+                        {/* Description */}
+                        <p className="mt-4 line-clamp-2 text-sm leading-relaxed text-ink-dark-muted">
                           {tool.description}
-                        </motion.p>
+                        </p>
 
-                        {/* 3 rounded highlight pills */}
-                        <motion.div
-                          initial={
-                            reducedMotion ? false : { opacity: 0, y: 6 }
-                          }
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{
-                            duration: reducedMotion ? 0.01 : 0.36,
-                            delay: reducedMotion ? 0 : 0.1 + 0.04 * cardIdx,
-                            ease: [0.22, 1, 0.36, 1],
-                          }}
-                          className="mt-5 flex flex-wrap gap-2"
-                        >
+                        {/* Highlight tags */}
+                        <div className="mt-5 flex flex-wrap gap-2">
                           {tool.highlights.slice(0, 3).map((highlight) => (
                             <span
                               key={highlight}
-                              className="inline-flex items-center rounded-full border border-ink-light/10 bg-day-50 px-3 py-1 text-xs font-medium text-ink-light"
+                              className="inline-flex items-center rounded-[2px] border border-ink-dark/12 bg-day-50 px-2.5 py-1 text-xs font-medium text-ink-dark"
                             >
                               {highlight}
                             </span>
                           ))}
-                        </motion.div>
+                        </div>
                       </div>
 
-                      {/* Bottom footer */}
-                      <div className="relative mt-6 flex items-center justify-between border-t border-ink-light/8 pt-4">
+                      {/* Footer */}
+                      <div className="mt-6 flex items-center justify-between border-t border-ink-dark/10 pt-4">
                         <Link
                           href={`/tools?tool=${encodeURIComponent(tool.id)}`}
-                          className="inline-flex items-center gap-1.5 text-sm font-medium text-night-950 transition-colors hover:text-gold-700"
+                          className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-cobalt-700 transition-colors hover:text-night-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt-500"
                         >
-                          <span>Learn More</span>
-                          <span aria-hidden="true">→</span>
+                          <span>Inspect tool</span>
+                          <ArrowUpRight
+                            size={13}
+                            weight="bold"
+                            className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                          />
                         </Link>
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-light-muted">
+                        <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-ink-dark-muted">
                           <span
                             aria-hidden="true"
-                            className="h-2 w-2 rounded-full bg-gold-500"
+                            className="h-1.5 w-1.5 rounded-full bg-gold-500"
                           />
                           <span>{tool.pricing}</span>
                         </span>
@@ -442,46 +450,80 @@ export function FeaturedAiToolsSection() {
             </AnimatePresence>
           </div>
 
-          {/* Mobile prev/next controls + pagination dots */}
-          <div className="mt-6 flex items-center justify-center gap-4">
-            <button
-              type="button"
-              onClick={goToPrev}
-              aria-label="Previous AI tools"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-ink-light/12 bg-day-white text-xs text-night-950 md:hidden"
-            >
-              ←
-            </button>
-
-            <div className="flex items-center gap-2" role="tablist" aria-label="Featured AI tools pages">
-              {Array.from({ length: totalPages }).map((_, idx) => {
-                const isActive = idx === safePageIndex;
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-label={`Page ${idx + 1} of ${totalPages}`}
-                    onClick={() => setPageIndex(idx)}
-                    className={`h-2 rounded-full transition-all duration-300 ${
-                      isActive
-                        ? "w-6 bg-gold-500"
-                        : "w-2 bg-ink-light/20 hover:bg-ink-light/40"
-                    }`}
-                  />
-                );
-              })}
+          {/* Inline accessible carousel control bar */}
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-ink-dark/10 pt-4">
+            <div className="flex items-center gap-4">
+              <span className="font-mono text-xs font-medium text-ink-dark-muted">
+                {String(safePageIndex + 1).padStart(2, "0")} /{" "}
+                {String(totalPages).padStart(2, "0")}
+              </span>
+              <div
+                className="flex items-center gap-1.5"
+                role="tablist"
+                aria-label="Featured AI tools pages"
+              >
+                {Array.from({ length: totalPages }).map((_, idx) => {
+                  const isActive = idx === safePageIndex;
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      aria-label={`Page ${idx + 1} of ${totalPages}`}
+                      onClick={() => setPageIndex(idx)}
+                      className={`h-[4px] cursor-pointer transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt-500 ${
+                        isActive
+                          ? "w-10 bg-night-950"
+                          : "w-5 bg-ink-dark/20 hover:bg-ink-dark/45"
+                      }`}
+                    />
+                  );
+                })}
+              </div>
             </div>
 
-            <button
-              type="button"
-              onClick={goToNext}
-              aria-label="Next AI tools"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-ink-light/12 bg-day-white text-xs text-night-950 md:hidden"
-            >
-              →
-            </button>
+            <div className="flex items-center gap-2">
+              {totalPages > 1 && !reducedMotion && (
+                <button
+                  type="button"
+                  onClick={() => setUserPaused((p) => !p)}
+                  aria-pressed={userPaused}
+                  aria-label={userPaused ? "Resume auto-rotation" : "Pause auto-rotation"}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[2px] border border-ink-dark/18 bg-day-50 px-3 font-mono text-xs font-medium text-ink-dark transition-colors hover:border-night-950 hover:bg-day-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt-500"
+                >
+                  {userPaused ? (
+                    <>
+                      <Play size={13} weight="fill" />
+                      <span>Play</span>
+                    </>
+                  ) : (
+                    <>
+                      <Pause size={13} weight="fill" />
+                      <span>Pause</span>
+                    </>
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={goToPrev}
+                disabled={totalPages <= 1}
+                aria-label="Previous AI tools"
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[2px] border border-ink-dark/18 bg-day-white text-ink-dark transition-colors hover:border-night-950 hover:bg-day-50 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt-500"
+              >
+                <ArrowLeft size={15} weight="bold" />
+              </button>
+              <button
+                type="button"
+                onClick={goToNext}
+                disabled={totalPages <= 1}
+                aria-label="Next AI tools"
+                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[2px] border border-ink-dark/18 bg-day-white text-ink-dark transition-colors hover:border-night-950 hover:bg-day-50 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt-500"
+              >
+                <ArrowRight size={15} weight="bold" />
+              </button>
+            </div>
           </div>
         </div>
       </div>

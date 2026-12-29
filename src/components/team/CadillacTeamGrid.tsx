@@ -6,6 +6,7 @@ import { gsap } from "gsap";
 import { ArrowUpRight, X } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/Button";
 import { MemberPortrait } from "@/components/ui/MemberPortrait";
+import { acquireScrollLock } from "@/lib/smooth-scroll";
 
 const emptySubscribe = () => () => {};
 
@@ -139,8 +140,7 @@ export function CadillacTeamGrid({
   useEffect(() => {
     if (!selectedMember) return;
 
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseLock = acquireScrollLock("team-modal");
     closeBtnRef.current?.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -151,7 +151,7 @@ export function CadillacTeamGrid({
     window.addEventListener("keydown", onKeyDown);
 
     return () => {
-      document.body.style.overflow = prevOverflow;
+      releaseLock();
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [selectedMember, closeModal]);
@@ -314,7 +314,7 @@ export function CadillacTeamGrid({
           aria-modal="true"
           aria-label={selectedMember.fullName}
           onClick={closeModal}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-night-950/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-night-950/75 p-4 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}

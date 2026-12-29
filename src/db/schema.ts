@@ -236,6 +236,7 @@ export const attendanceSessions = pgTable("attendance_sessions", {
   sessionDate: date("session_date").notNull(),
   category: text("category").notNull().default("Meeting"),
   notes: text("notes"),
+  isDaily: boolean("is_daily").notNull().default(false),
   createdBy: uuid("created_by").references(() => adminUsers.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -247,6 +248,9 @@ export const attendanceRecords = pgTable(
     sessionId: uuid("session_id")
       .notNull()
       .references(() => attendanceSessions.id, { onDelete: "cascade" }),
+    teamMemberId: uuid("team_member_id").references(() => teamMembers.id, {
+      onDelete: "set null",
+    }),
     memberName: text("member_name").notNull(),
     registerNumber: text("register_number").notNull().default(""),
     department: text("department").notNull().default(""),
@@ -264,6 +268,26 @@ export const attendanceRecords = pgTable(
   ]
 );
 
+export const registrationSettings = pgTable("registration_settings", {
+  id: text("id").primaryKey(),
+  isOpen: boolean("is_open").notNull().default(true),
+  cycleLabel: text("cycle_label").notNull().default("Membership Intake"),
+  interviewDate: date("interview_date"),
+  interviewTime: text("interview_time"),
+  interviewVenue: text("interview_venue")
+    .notNull()
+    .default("Block 4, First Floor, Innovation Centre, CHRIST Pune Lavasa"),
+  instructions: text("instructions"),
+  closedMessage: text("closed_message")
+    .notNull()
+    .default(
+      "Student membership registrations are currently closed. Subscribe to our newsletter for the next intake announcement."
+    ),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  updatedBy: uuid("updated_by").references(() => adminUsers.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const memberRegistrations = pgTable(
   "member_registrations",
   {
@@ -279,7 +303,12 @@ export const memberRegistrations = pgTable(
     }),
     answers: jsonb("answers").$type<Record<string, string>>().notNull().default({}),
     status: text("status").notNull().default("pending"), // 'pending' | 'approved' | 'waitlisted' | 'rejected'
+    interviewDate: date("interview_date"),
+    interviewTime: text("interview_time"),
+    interviewVenue: text("interview_venue"),
     confirmationEmailStatus: text("confirmation_email_status").notNull().default("queued"), // 'sent' | 'queued' | 'failed'
+    confirmationEmailError: text("confirmation_email_error"),
+    confirmationEmailSentAt: timestamp("confirmation_email_sent_at", { withTimezone: true }),
     reviewedBy: uuid("reviewed_by").references(() => adminUsers.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

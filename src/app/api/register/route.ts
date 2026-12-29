@@ -1,10 +1,10 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { ensureInitialized } from "@/db/seed";
-import { committees, memberRegistrations } from "@/db/schema";
+import { committees, memberRegistrations, registrationSettings } from "@/db/schema";
 import { getClientIp, isRateLimited, recordAttempt, verifySameOrigin } from "@/lib/security";
 import { sendRegistrationConfirmationEmail } from "@/lib/mailer";
 
@@ -51,38 +51,66 @@ export async function POST(req: NextRequest) {
   }
 
   await ensureInitialized();
+  const db = getDb();
+
+  const [settings] = await db
+    .select()
+    .from(registrationSettings)
+    .where(eq(registrationSettings.id, "default"))
+    .limit(1);
+
+  if (settings && !settings.isOpen) {
+    return NextResponse.json(
+      {
+        error:
+          settings.closedMessage ||
+          "Student membership registrations are currently closed.",
+      },
+      { status: 403 }
+    );
+  }
+
   const ip = getClientIp(req);
   const rateKey = `register:${ip}`;
-  if (await isRateLimited(rateKey, 8, 15)) {
+  // Limit repeated failed/duplicate attempts per IP without locking out students on shared campus Wi-Fi
+  if (await isRateLimited(rateKey, 20, 15)) {
     return NextResponse.json(
       { error: "Too many registration attempts. Please try again in 15 minutes." },
       { status: 429 }
     );
   }
 
-  await recordAttempt(rateKey, false);
-  const db = getDb();
   const normalizedEmail = parsed.data.email.toLowerCase();
+  const normalizedRegNo = parsed.data.registerNumber.trim().toUpperCase();
 
   const existing = await db
     .select({
       id: memberRegistrations.id,
       referenceCode: memberRegistrations.referenceCode,
-      status: memberRegistrations.status,
+      email: memberRegistrations.email,
+      registerNumber: memberRegistrations.registerNumber,
     })
     .from(memberRegistrations)
     .where(
       and(
-        eq(sql`lower(${memberRegistrations.email})`, normalizedEmail),
+        or(
+          eq(sql`lower(${memberRegistrations.email})`, normalizedEmail),
+          eq(sql`upper(${memberRegistrations.registerNumber})`, normalizedRegNo)
+        ),
         inArray(memberRegistrations.status, ["pending", "approved", "waitlisted"])
       )
     )
     .limit(1);
 
   if (existing.length > 0) {
+    await recordAttempt(rateKey, false);
+    const conflictField =
+      existing[0].email.toLowerCase() === normalizedEmail
+        ? normalizedEmail
+        : `register number ${normalizedRegNo}`;
     return NextResponse.json(
       {
-        error: `An application for ${normalizedEmail} is already on file (Reference: ${existing[0].referenceCode}).`,
+        error: `An application for ${conflictField} is already on file (Reference: ${existing[0].referenceCode}).`,
       },
       { status: 409 }
     );
@@ -97,6 +125,7 @@ export async function POST(req: NextRequest) {
       .where(eq(committees.id, preferredCommitteeId))
       .limit(1);
     if (!committee) {
+      await recordAttempt(rateKey, false);
       return NextResponse.json({ error: "Selected committee does not exist." }, { status: 400 });
     }
     committeeName = `${committee.code} (${committee.name})`;
@@ -107,36 +136,82 @@ export async function POST(req: NextRequest) {
     mergedAnswers.interests = parsed.data.interests;
   }
 
-  const referenceCode = generateReferenceCode();
-  const [created] = await db
-    .insert(memberRegistrations)
-    .values({
-      referenceCode,
-      fullName: parsed.data.fullName,
-      email: normalizedEmail,
-      registerNumber: parsed.data.registerNumber,
-      program: parsed.data.program,
-      yearOfStudy: parsed.data.yearOfStudy,
-      preferredCommitteeId,
-      answers: mergedAnswers,
-      status: "pending",
-      confirmationEmailStatus: "queued",
-    })
-    .returning();
+  const interviewDate = settings?.interviewDate ?? null;
+  const interviewTime = settings?.interviewTime ?? null;
+  const interviewVenue =
+    settings?.interviewVenue ??
+    "Block 4, First Floor, Innovation Centre, CHRIST Pune Lavasa";
+  const cycleLabel = settings?.cycleLabel ?? "Membership Intake";
+  const instructions = settings?.instructions ?? null;
+
+  let created: typeof memberRegistrations.$inferSelect | null = null;
+  let referenceCode = generateReferenceCode();
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    referenceCode = generateReferenceCode();
+    try {
+      const [inserted] = await db
+        .insert(memberRegistrations)
+        .values({
+          referenceCode,
+          fullName: parsed.data.fullName,
+          email: normalizedEmail,
+          registerNumber: normalizedRegNo,
+          program: parsed.data.program,
+          yearOfStudy: parsed.data.yearOfStudy,
+          preferredCommitteeId,
+          answers: mergedAnswers,
+          status: "pending",
+          interviewDate,
+          interviewTime,
+          interviewVenue,
+          confirmationEmailStatus: "queued",
+        })
+        .returning();
+      created = inserted;
+      break;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (attempt === 4 || !/unique|duplicate/i.test(msg)) {
+        throw err;
+      }
+    }
+  }
+
+  if (!created) {
+    return NextResponse.json(
+      { error: "Unable to allocate a reference code right now. Please try again." },
+      { status: 500 }
+    );
+  }
+
+  await recordAttempt(rateKey, true);
 
   const mailRes = await sendRegistrationConfirmationEmail({
     to: normalizedEmail,
     fullName: parsed.data.fullName,
-    registerNumber: parsed.data.registerNumber,
+    registerNumber: normalizedRegNo,
     program: parsed.data.program,
+    yearOfStudy: parsed.data.yearOfStudy,
     preferredCommitteeName: committeeName,
     referenceCode,
+    cycleLabel,
+    interviewDate,
+    interviewTime,
+    interviewVenue,
+    instructions,
+    submittedAt: created.createdAt,
   });
 
   if (mailRes.status !== "queued") {
     await db
       .update(memberRegistrations)
-      .set({ confirmationEmailStatus: mailRes.status, updatedAt: new Date() })
+      .set({
+        confirmationEmailStatus: mailRes.status,
+        confirmationEmailError: mailRes.status === "failed" ? mailRes.message : null,
+        confirmationEmailSentAt: mailRes.status === "sent" ? new Date() : null,
+        updatedAt: new Date(),
+      })
       .where(eq(memberRegistrations.id, created.id));
   }
 
@@ -145,10 +220,14 @@ export async function POST(req: NextRequest) {
       ok: true,
       id: created.id,
       referenceCode,
+      cycleLabel,
+      interviewDate,
+      interviewTime,
+      interviewVenue,
       confirmationEmailStatus: mailRes.status,
       message:
         mailRes.status === "sent"
-          ? `Registration submitted. A confirmation email has been sent to ${normalizedEmail} from ai.lavasa@christuniversity.in.`
+          ? `Registration submitted. A confirmation email with your physical interview details has been sent to ${normalizedEmail} from ai.lavasa@christuniversity.in.`
           : `Registration submitted (${referenceCode}). Confirmation email is queued for delivery from ai.lavasa@christuniversity.in.`,
     },
     { status: 201 }

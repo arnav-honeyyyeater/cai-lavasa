@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { newsletterIssues, newsletterSubscribers } from "@/db/schema";
-import { getClientIp, requireApiRole, writeAuditLog } from "@/lib/security";
+import { getClientIp, isValidUuid, requireApiRole, writeAuditLog } from "@/lib/security";
 import { getMailerStatus, sendNewsletterIssueEmail } from "@/lib/mailer";
 
 export async function POST(
@@ -13,6 +13,9 @@ export async function POST(
   if ("error" in auth) return auth.error;
 
   const { id } = await context.params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid issue ID." }, { status: 400 });
+  }
   const db = getDb();
 
   const [issue] = await db

@@ -11,11 +11,14 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 export type StorageBucket = "public-media" | "private-docs";
 
+export const MAX_IMAGE_UPLOAD_BYTES = 10 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+
 const ALLOWED_MIME: Record<string, { ext: string; maxBytes: number }> = {
-  "image/jpeg": { ext: "jpg", maxBytes: 10 * 1024 * 1024 },
-  "image/png": { ext: "png", maxBytes: 10 * 1024 * 1024 },
-  "image/webp": { ext: "webp", maxBytes: 10 * 1024 * 1024 },
-  "application/pdf": { ext: "pdf", maxBytes: 25 * 1024 * 1024 },
+  "image/jpeg": { ext: "jpg", maxBytes: MAX_IMAGE_UPLOAD_BYTES },
+  "image/png": { ext: "png", maxBytes: MAX_IMAGE_UPLOAD_BYTES },
+  "image/webp": { ext: "webp", maxBytes: MAX_IMAGE_UPLOAD_BYTES },
+  "application/pdf": { ext: "pdf", maxBytes: MAX_UPLOAD_BYTES },
 };
 
 /** Inspect file magic bytes to prevent spoofed Content-Type XSS/executable uploads. */
@@ -81,14 +84,24 @@ function bucketNameFor(bucket: StorageBucket): string {
   return process.env.S3_BUCKET_PRIVATE || "private-docs";
 }
 
-function localPathFor(bucket: StorageBucket, objectKey: string): string {
+export function localPathFor(bucket: StorageBucket, objectKey: string): string {
+  if (
+    !objectKey ||
+    objectKey.includes("\0") ||
+    objectKey.startsWith("/") ||
+    objectKey.startsWith("\\") ||
+    objectKey.includes("..")
+  ) {
+    throw new Error("Invalid object key path.");
+  }
   const root = path.resolve(
     /*turbopackIgnore: true*/ process.cwd(),
     process.env.LOCAL_STORAGE_DIR || "./data/objects"
   );
+  const bucketRoot = path.resolve(/*turbopackIgnore: true*/ root, bucket);
   const safeKey = objectKey.replace(/[^a-zA-Z0-9._/-]/g, "_");
-  const resolved = path.resolve(/*turbopackIgnore: true*/ root, bucket, safeKey);
-  if (!resolved.startsWith(root)) {
+  const resolved = path.resolve(/*turbopackIgnore: true*/ bucketRoot, safeKey);
+  if (!resolved.startsWith(bucketRoot + path.sep)) {
     throw new Error("Invalid object key path.");
   }
   return resolved;
@@ -108,7 +121,7 @@ export async function putObject(params: {
 }> {
   const { mimeType, ext } = validateUploadBuffer(params.buffer);
   const sha256 = crypto.createHash("sha256").update(params.buffer).digest("hex");
-  const cleanFolder = params.folder.replace(/[^a-zA-Z0-9_-]/g, "");
+  const cleanFolder = params.folder.replace(/[^a-zA-Z0-9_-]/g, "") || "uploads";
   const objectKey = `${cleanFolder}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
 
   if (getDriver() === "s3") {

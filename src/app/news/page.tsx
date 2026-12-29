@@ -19,9 +19,10 @@ export default async function NewsArchivePage() {
   const items = await getPublicNewsArchive();
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-day-50 text-ink-dark">
+    <div className="flex min-h-[100dvh] flex-col bg-[linear-gradient(to_bottom,var(--color-day-50)_50%,var(--color-night-950)_50%)] text-ink-dark">
       <SiteHeader defaultTheme="day" />
-      <main id="news-page-bounds" data-theme="day" className="relative w-full flex-1 overflow-x-clip">
+      <div data-rubberband="" className="flex flex-1 flex-col">
+        <main id="news-page-bounds" data-theme="day" className="relative w-full flex-1 overflow-x-clip">
         <div className="mx-auto w-full max-w-[1320px] px-4 pt-28 pb-24 sm:px-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -53,6 +54,7 @@ export default async function NewsArchivePage() {
         </div>
       </main>
       <SiteFooter />
+      </div>
     </div>
   );
 }

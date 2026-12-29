@@ -209,13 +209,18 @@ CREATE TABLE IF NOT EXISTS attendance_sessions (
   session_date DATE NOT NULL,
   category TEXT NOT NULL DEFAULT 'Meeting',
   notes TEXT,
+  is_daily BOOLEAN NOT NULL DEFAULT FALSE,
   created_by UUID REFERENCES admin_users(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE attendance_sessions ADD COLUMN IF NOT EXISTS is_daily BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE UNIQUE INDEX IF NOT EXISTS attendance_daily_date_uniq
+  ON attendance_sessions (session_date) WHERE is_daily = TRUE;
 
 CREATE TABLE IF NOT EXISTS attendance_records (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   session_id UUID NOT NULL REFERENCES attendance_sessions(id) ON DELETE CASCADE,
+  team_member_id UUID REFERENCES team_members(id) ON DELETE SET NULL,
   member_name TEXT NOT NULL,
   register_number TEXT NOT NULL DEFAULT '',
   department TEXT NOT NULL DEFAULT '',
@@ -224,8 +229,23 @@ CREATE TABLE IF NOT EXISTS attendance_records (
   marked_by UUID REFERENCES admin_users(id) ON DELETE SET NULL,
   marked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE attendance_records ADD COLUMN IF NOT EXISTS team_member_id UUID REFERENCES team_members(id) ON DELETE SET NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS attendance_session_member_uniq
   ON attendance_records (session_id, register_number, member_name);
+
+CREATE TABLE IF NOT EXISTS registration_settings (
+  id TEXT PRIMARY KEY,
+  is_open BOOLEAN NOT NULL DEFAULT TRUE,
+  cycle_label TEXT NOT NULL DEFAULT 'Membership Intake',
+  interview_date DATE,
+  interview_time TEXT,
+  interview_venue TEXT NOT NULL DEFAULT 'Block 4, First Floor, Innovation Centre, CHRIST Pune Lavasa',
+  instructions TEXT,
+  closed_message TEXT NOT NULL DEFAULT 'Student membership registrations are currently closed. Subscribe to our newsletter for the next intake announcement.',
+  published_at TIMESTAMPTZ,
+  updated_by UUID REFERENCES admin_users(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 CREATE TABLE IF NOT EXISTS member_registrations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -238,11 +258,21 @@ CREATE TABLE IF NOT EXISTS member_registrations (
   preferred_committee_id UUID REFERENCES committees(id) ON DELETE SET NULL,
   answers JSONB NOT NULL DEFAULT '{}'::jsonb,
   status TEXT NOT NULL DEFAULT 'pending',
+  interview_date DATE,
+  interview_time TEXT,
+  interview_venue TEXT,
   confirmation_email_status TEXT NOT NULL DEFAULT 'queued',
+  confirmation_email_error TEXT,
+  confirmation_email_sent_at TIMESTAMPTZ,
   reviewed_by UUID REFERENCES admin_users(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE member_registrations ADD COLUMN IF NOT EXISTS interview_date DATE;
+ALTER TABLE member_registrations ADD COLUMN IF NOT EXISTS interview_time TEXT;
+ALTER TABLE member_registrations ADD COLUMN IF NOT EXISTS interview_venue TEXT;
+ALTER TABLE member_registrations ADD COLUMN IF NOT EXISTS confirmation_email_error TEXT;
+ALTER TABLE member_registrations ADD COLUMN IF NOT EXISTS confirmation_email_sent_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS member_reg_email_idx ON member_registrations (LOWER(email));
 CREATE INDEX IF NOT EXISTS member_reg_status_idx ON member_registrations (status, created_at);
 `;

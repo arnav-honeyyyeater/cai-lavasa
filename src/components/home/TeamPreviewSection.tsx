@@ -12,23 +12,24 @@ import {
 import { KineticText } from "@/components/motion/KineticText";
 import { Button } from "@/components/ui/Button";
 import { MemberPortrait } from "@/components/ui/MemberPortrait";
+import { registerSnapProvider } from "@/lib/smooth-scroll";
 
 gsap.registerPlugin(ScrollTrigger);
 
 const emptySubscribe = () => () => {};
 
 /**
- * Cadillac Formula 1 Team (cadillacf1team.com) Pinned Horizontal Scroll Gallery:
- * - Crisp alabaster canvas with sharp 0px editorial frames and alternating vertical heights
- * - Stepped black geometric block-shutter panels peel open on scroll (and re-close when scrolling back up)
- * - Smooth ScrollTrigger-scrubbed horizontal track glide + live bottom gold progress rail
+ * Editorial People Gallery:
+ * - Desktop (>= 1024px): crisp pinned horizontal track glide (scrub 0.25) with proximity snaps
+ *   and zero obscuring shutter bars.
+ * - Mobile & Tablet (< 1024px): natural-flow native horizontal touch swipe track with snap points
+ *   and zero dead vertical scroll trap.
  */
 export function TeamPreviewSection({ members }: { members: TeamCardMember[] }) {
   const sectionRef = useRef<HTMLElement | null>(null);
   const viewportWrapRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
-  const shutterRefs = useRef<(HTMLDivElement | null)[][]>([]);
 
   const reduced = useReducedMotion();
   const mounted = useSyncExternalStore(
@@ -49,84 +50,85 @@ export function TeamPreviewSection({ members }: { members: TeamCardMember[] }) {
     const track = trackRef.current;
     if (!section || !viewportWrap || !track || isReduced) return;
 
-    const ctx = gsap.context(() => {
+    const mm = gsap.matchMedia();
+    mm.add("(min-width: 1024px)", () => {
       const getMaxScrollX = () => Math.max(0, track.scrollWidth - viewportWrap.clientWidth);
+
+      const unregisterSnap = registerSnapProvider("team", () => {
+        const rect = section.getBoundingClientRect();
+        const sectionTop = rect.top + window.scrollY;
+        const scrollable = Math.max(1, section.offsetHeight - window.innerHeight);
+        return [Math.round(sectionTop), Math.round(sectionTop + scrollable)];
+      });
 
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: section,
-          start: "top 65%",
+          start: "top top",
           end: "bottom bottom",
-          scrub: 0.85,
+          scrub: 0.25,
           invalidateOnRefresh: true,
         },
       });
 
-      // Peel stepped black block-shutters open on each card as it enters the frame
-      studentMembers.forEach((_m, idx) => {
-        const blocks = shutterRefs.current[idx];
-        if (!blocks) return;
-        const [tlBlock, trBlock, blBlock] = blocks;
-        const cardStart = idx < 3 ? idx * 0.035 : 0.14 + (idx - 3) * 0.072;
-        const clampedStart = Math.min(cardStart, 0.78);
-
-        if (tlBlock) {
-          tl.fromTo(
-            tlBlock,
-            { scaleY: 1 },
-            { scaleY: 0, duration: 0.13, ease: "power3.inOut" },
-            clampedStart
-          );
-        }
-        if (trBlock) {
-          tl.fromTo(
-            trBlock,
-            { scaleX: 1 },
-            { scaleX: 0, duration: 0.15, ease: "power3.inOut" },
-            clampedStart + 0.025
-          );
-        }
-        if (blBlock) {
-          tl.fromTo(
-            blBlock,
-            { scaleY: 1 },
-            { scaleY: 0, duration: 0.12, ease: "power3.inOut" },
-            clampedStart + 0.05
-          );
-        }
-      });
-
-      // Horizontal glide across the staggered editorial card row
       tl.fromTo(
         track,
         { x: 0 },
-        { x: () => -getMaxScrollX(), duration: 0.76, ease: "none" },
-        0.18
+        { x: () => -getMaxScrollX(), duration: 0.94, ease: "none" },
+        0.02
       );
 
-      // Progress rail synced to horizontal motion
       if (progressBarRef.current) {
         tl.fromTo(
           progressBarRef.current,
           { scaleX: 0 },
-          { scaleX: 1, duration: 0.76, ease: "none" },
-          0.18
+          { scaleX: 1, duration: 0.94, ease: "none" },
+          0.02
         );
       }
 
-      // Normalize total duration cleanly
-      tl.to({}, { duration: 0.06 }, 0.94);
-    }, section);
+      tl.to({}, { duration: 0.04 }, 0.96);
 
-    return () => ctx.revert();
+      return () => {
+        unregisterSnap();
+        gsap.set(track, { clearProps: "transform" });
+      };
+    });
+
+    return () => mm.revert();
   }, [isReduced, studentMembers]);
 
-  const setShutterRef = (cardIdx: number, blockIdx: number, el: HTMLDivElement | null) => {
-    if (!shutterRefs.current[cardIdx]) {
-      shutterRefs.current[cardIdx] = [];
-    }
-    shutterRefs.current[cardIdx][blockIdx] = el;
-  };
+  const renderMemberCard = (member: TeamCardMember, sizes: string) => (
+    <Link
+      href="/team"
+      className="group relative block aspect-[4/5] w-full overflow-hidden rounded-none border border-ink-dark/10 bg-day-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cobalt-500"
+    >
+      <div
+        aria-hidden="true"
+        className="absolute top-0 right-0 z-20 h-[4px] w-[36%] bg-gold-500 transition-all duration-300 group-hover:w-full"
+      />
+      <MemberPortrait
+        fullName={member.fullName}
+        roleTitle={member.roleTitle}
+        src={member.colorUrl}
+        sizes={sizes}
+        className="transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+      />
+      <div className="absolute right-3 bottom-3 left-3 z-20 flex items-end justify-between gap-2">
+        <div className="min-w-0 bg-night-950/92 px-3 py-1.5 text-ink-light">
+          <p className="truncate font-mono text-[11px] text-gold-400">
+            {member.committeeCode ? `CAI | ${member.committeeCode}` : "Student Member"}
+          </p>
+          <h3 className="truncate text-sm font-bold leading-snug text-ink-light">
+            {member.fullName}
+          </h3>
+        </div>
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center bg-night-950/92 text-ink-light">
+          <CadillacArrow className="h-4 w-4 fill-current transition-transform duration-300 group-hover:scale-110" />
+        </span>
+      </div>
+    </Link>
+  );
 
   return (
     <section
@@ -134,13 +136,12 @@ export function TeamPreviewSection({ members }: { members: TeamCardMember[] }) {
       ref={sectionRef}
       data-theme="day"
       className={`relative border-t border-ink-dark/10 bg-day-white text-ink-dark ${
-        isReduced ? "py-16 sm:py-20" : "min-h-[220dvh] py-0 lg:min-h-[300dvh]"
+        isReduced ? "py-16 sm:py-20" : "py-16 sm:py-20 lg:min-h-[210dvh] lg:py-0"
       }`}
     >
-      {/* UNIFIED PINNED CADILLAC F1 HORIZONTAL GALLERY (ALL SCREEN SIZES) */}
       <div
         className={`flex flex-col justify-center ${
-          isReduced ? "py-4" : "sticky top-0 h-[100dvh] overflow-hidden"
+          isReduced ? "py-2" : "lg:sticky lg:top-0 lg:h-[100dvh] lg:overflow-hidden"
         }`}
       >
         <div className="mx-auto w-full max-w-[1320px] px-4 sm:px-8">
@@ -166,124 +167,68 @@ export function TeamPreviewSection({ members }: { members: TeamCardMember[] }) {
           </div>
         </div>
 
-        {/* Full-bleed horizontal viewport wrapper */}
-        <div
-          ref={viewportWrapRef}
-          className="mt-6 w-full overflow-hidden pl-4 pr-6 sm:mt-8 sm:pl-8 sm:pr-10 lg:mt-10 lg:pl-[max(2rem,calc((100vw-1320px)/2+2rem))] lg:pr-12"
-        >
-          {isReduced ? (
-            <div className="grid max-w-[1256px] grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-6">
+        {isReduced ? (
+          <div className="mx-auto mt-8 w-full max-w-[1320px] px-4 sm:px-8">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-6">
               {studentMembers.slice(0, 8).map((member) => (
-                <Link
-                  key={member.id}
-                  href="/team"
-                  className="group relative block aspect-[4/5] w-full overflow-hidden rounded-none bg-day-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cobalt-500"
-                >
-                  <div
-                    aria-hidden="true"
-                    className="absolute top-0 right-0 z-20 h-[5px] w-[36%] bg-gold-500 transition-all duration-300 group-hover:w-full"
-                  />
-                  <MemberPortrait
-                    fullName={member.fullName}
-                    roleTitle={member.roleTitle}
-                    src={member.colorUrl}
-                    className="transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-                  />
-                  <div className="absolute right-3 bottom-3 left-3 z-20 flex items-end justify-between gap-2">
-                    <div className="min-w-0 bg-night-950/92 px-3 py-1.5 text-ink-light">
-                      <p className="truncate font-mono text-[11px] text-gold-400">
-                        {member.committeeCode ? `CAI | ${member.committeeCode}` : "Student Member"}
-                      </p>
-                      <h3 className="truncate text-sm font-bold leading-snug text-ink-light">
-                        {member.fullName}
-                      </h3>
-                    </div>
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center bg-night-950/92 text-ink-light">
-                      <CadillacArrow className="h-4 w-4 fill-current transition-transform duration-300 group-hover:scale-110" />
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <div
-              ref={trackRef}
-              className="flex w-max items-start gap-5 pr-10 will-change-transform sm:gap-7 lg:gap-8 lg:pr-16 xl:gap-10"
-            >
-              {studentMembers.map((member, idx) => (
-                <div
-                  key={member.id}
-                  className={`shrink-0 ${idx % 2 === 0 ? "mt-8 sm:mt-12 lg:mt-14" : "mt-0"}`}
-                >
-                  <Link
-                    href="/team"
-                    className="group relative block aspect-[4/5] w-[215px] overflow-hidden rounded-none bg-day-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cobalt-500 sm:w-[250px] lg:w-[280px] xl:w-[310px]"
-                  >
-                    {/* Top-right CHRIST Gold accent bar */}
-                    <div
-                      aria-hidden="true"
-                      className="absolute top-0 right-0 z-20 h-[5px] w-[36%] bg-gold-500 transition-all duration-300 group-hover:w-full"
-                    />
-
-                    <MemberPortrait
-                      fullName={member.fullName}
-                      roleTitle={member.roleTitle}
-                      src={member.colorUrl}
-                      sizes="(max-width: 640px) 215px, (max-width: 1024px) 250px, 310px"
-                      className="transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-                    />
-
-                    {/* Bottom editorial badge + Cadillac diagonal arrow */}
-                    <div className="absolute right-3 bottom-3 left-3 z-20 flex items-end justify-between gap-2">
-                      <div className="min-w-0 bg-night-950/92 px-3 py-1.5 text-ink-light">
-                        <p className="truncate font-mono text-[11px] text-gold-400">
-                          {member.committeeCode
-                            ? `CAI | ${member.committeeCode}`
-                            : "Student Member"}
-                        </p>
-                        <h3 className="truncate text-sm font-bold leading-snug text-ink-light">
-                          {member.fullName}
-                        </h3>
-                      </div>
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center bg-night-950/92 text-ink-light">
-                        <CadillacArrow className="h-4 w-4 fill-current transition-transform duration-300 group-hover:scale-110" />
-                      </span>
-                    </div>
-
-                    {/* Cadillac F1 signature stepped black geometric block-shutter reveal */}
-                    <div
-                      ref={(el) => setShutterRef(idx, 0, el)}
-                      aria-hidden="true"
-                      className="pointer-events-none absolute top-0 left-0 z-25 h-[42%] w-[62%] origin-top bg-night-950 will-change-transform"
-                    />
-                    <div
-                      ref={(el) => setShutterRef(idx, 1, el)}
-                      aria-hidden="true"
-                      className="pointer-events-none absolute top-0 right-0 z-25 h-[68%] w-[44%] origin-right bg-night-950 will-change-transform"
-                    />
-                    <div
-                      ref={(el) => setShutterRef(idx, 2, el)}
-                      aria-hidden="true"
-                      className="pointer-events-none absolute bottom-0 left-0 z-25 h-[34%] w-[48%] origin-bottom bg-night-950 will-change-transform"
-                    />
-                  </Link>
+                <div key={member.id}>
+                  {renderMemberCard(member, "(max-width: 640px) 50vw, 25vw")}
                 </div>
               ))}
             </div>
-          )}
-        </div>
-
-        {/* Horizontal scroll progress rail */}
-        {mounted && !isReduced && studentMembers.length > 0 && (
-          <div className="mx-auto mt-6 w-full max-w-[1320px] px-4 sm:mt-8 sm:px-8">
-            <div className="h-[2px] w-full overflow-hidden bg-ink-dark/12">
-              <div
-                ref={progressBarRef}
-                style={{ transform: "scaleX(0)" }}
-                className="h-full w-full origin-left bg-gold-500 will-change-transform"
-              />
-            </div>
           </div>
+        ) : (
+          <>
+            {/* Mobile & Tablet (< 1024px): Native horizontal touch swipe track */}
+            <div
+              data-lenis-prevent-horizontal=""
+              className="no-scrollbar mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:px-8 lg:hidden"
+            >
+              {studentMembers.map((member) => (
+                <div key={member.id} className="w-[225px] shrink-0 snap-start sm:w-[255px]">
+                  {renderMemberCard(member, "(max-width: 640px) 225px, 255px")}
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 px-4 font-mono text-[11px] text-ink-dark-muted sm:px-8 lg:hidden">
+              Swipe across {studentMembers.length} student members →
+            </p>
+
+            {/* Desktop (>= 1024px): ScrollTrigger-scrubbed horizontal track */}
+            <div
+              ref={viewportWrapRef}
+              className="mt-10 hidden w-full overflow-hidden lg:block lg:pl-[max(2rem,calc((100vw-1320px)/2+2rem))] lg:pr-12"
+            >
+              <div
+                ref={trackRef}
+                className="flex w-max items-start gap-7 pr-14 will-change-transform xl:gap-8"
+              >
+                {studentMembers.map((member, idx) => (
+                  <div
+                    key={member.id}
+                    className={`w-[270px] shrink-0 xl:w-[300px] ${
+                      idx % 2 === 0 ? "lg:mt-7" : "mt-0"
+                    }`}
+                  >
+                    {renderMemberCard(member, "(max-width: 1280px) 270px, 300px")}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Desktop horizontal scroll progress rail */}
+            {mounted && studentMembers.length > 0 && (
+              <div className="mx-auto mt-7 hidden w-full max-w-[1320px] px-8 lg:block">
+                <div className="h-[2px] w-full overflow-hidden bg-ink-dark/12">
+                  <div
+                    ref={progressBarRef}
+                    style={{ transform: "scaleX(0)" }}
+                    className="h-full w-full origin-left bg-gold-500 will-change-transform"
+                  />
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
     </section>

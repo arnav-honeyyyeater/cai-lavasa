@@ -86,9 +86,10 @@ export default async function NewsletterIssuePage({
   const blocks = parseMarkdownBlocks(issue.bodyMarkdown);
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-day-50 text-ink-dark">
+    <div className="flex min-h-[100dvh] flex-col bg-[linear-gradient(to_bottom,var(--color-day-50)_50%,var(--color-night-950)_50%)] text-ink-dark">
       <SiteHeader defaultTheme="day" />
-      <main data-theme="day" className="mx-auto w-full max-w-[780px] flex-1 px-4 pt-32 pb-24 sm:px-8">
+      <div data-rubberband="" className="flex flex-1 flex-col">
+        <main data-theme="day" className="mx-auto w-full max-w-[780px] flex-1 px-4 pt-32 pb-24 sm:px-8">
         <Link
           href="/newsletter"
           className="inline-flex items-center gap-1.5 font-mono text-xs text-ink-dark-muted hover:text-cobalt-500"
@@ -166,6 +167,7 @@ export default async function NewsletterIssuePage({
         </footer>
       </main>
       <SiteFooter />
+      </div>
     </div>
   );
 }

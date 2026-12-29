@@ -17,7 +17,6 @@ import { FallingNewsSection, type PublicNewsItem } from "@/components/home/Falli
 import { FacultySketchSection, type FacultyMember } from "@/components/home/FacultySketchSection";
 import { TeamPreviewSection } from "@/components/home/TeamPreviewSection";
 import { NewsletterSection, type PublicIssue } from "@/components/home/NewsletterSection";
-import { ScrollProgressRail } from "@/components/motion/ScrollProgressRail";
 import type { TeamCardMember } from "@/components/team/CadillacTeamGrid";
 import { resetIntroPhase } from "@/lib/intro-phase";
 
@@ -80,24 +79,28 @@ export function HomeClient({
     <>
       <EclipsePreloader key={replayKey} onComplete={handleComplete} />
       <SiteHeader defaultTheme="night" transparentOnTop syncWithIntro />
-      <ScrollProgressRail />
-      <main>
-        {/* Act I: Seamless Eclipse Intro -> Totality Hero -> Event Tunnel -> 5 Orbital Pillars */}
-        <HeroOrbGoals goals={goals} photos={photos} preloaderDone={preloaderDone} />
+      <div
+        data-rubberband=""
+        className="bg-night-950"
+      >
+        <main>
+          {/* Act I: Seamless Eclipse Intro -> Totality Hero -> Event Tunnel -> 5 Orbital Pillars */}
+          <HeroOrbGoals goals={goals} photos={photos} preloaderDone={preloaderDone} />
 
-        {/* Act I -> Act II Horizon Dome Transition */}
-        <KineticManifesto />
+          {/* Act I -> Act II Horizon Dome Transition */}
+          <KineticManifesto />
 
-        {/* Act II: Daylight Institutional Chapters */}
-        <CommitteesSection committees={committees} />
-        <EventGallerySection photos={photos} events={events} />
-        <FeaturedAiToolsSection />
-        <FallingNewsSection items={news} />
-        <FacultySketchSection faculty={facultySpotlight} />
-        <TeamPreviewSection members={teamPreview} />
-        <NewsletterSection issues={issues} />
-      </main>
-      <SiteFooter onReplayEclipse={handleReplay} />
+          {/* Act II: Daylight Institutional Chapters */}
+          <CommitteesSection committees={committees} />
+          <EventGallerySection photos={photos} events={events} />
+          <FeaturedAiToolsSection />
+          <FallingNewsSection items={news} />
+          <FacultySketchSection faculty={facultySpotlight} />
+          <TeamPreviewSection members={teamPreview} />
+          <NewsletterSection issues={issues} />
+        </main>
+        <SiteFooter onReplayEclipse={handleReplay} />
+      </div>
     </>
   );
 }

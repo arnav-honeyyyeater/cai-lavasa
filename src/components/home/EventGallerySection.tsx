@@ -11,6 +11,7 @@ import { ScrollReveal } from "@/components/motion/ScrollReveal";
 import { Section } from "@/components/ui/Section";
 import { Button } from "@/components/ui/Button";
 import { EASE_OUT } from "@/lib/intro-phase";
+import { acquireScrollLock } from "@/lib/smooth-scroll";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -147,6 +148,7 @@ export function EventGallerySection({ photos, events }: EventGallerySectionProps
 
   useEffect(() => {
     if (lightboxIdx === null) return;
+    const releaseLock = acquireScrollLock("gallery-lightbox");
     closeBtnRef.current?.focus();
 
     const onKey = (e: KeyboardEvent) => {
@@ -162,7 +164,10 @@ export function EventGallerySection({ photos, events }: EventGallerySectionProps
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      releaseLock();
+      window.removeEventListener("keydown", onKey);
+    };
   }, [lightboxIdx, filtered.length]);
 
   const closeLightbox = () => {
@@ -201,13 +206,13 @@ export function EventGallerySection({ photos, events }: EventGallerySectionProps
         </div>
       )}
 
-      {/* Leonardo-style sliding pill filter bar */}
-      <div className="mt-8 mb-10 w-full overflow-x-hidden rounded-[4px] bg-night-950 p-1.5 sm:rounded-full">
+      {/* Architectural segmented filter bar */}
+      <div className="mt-8 mb-10 w-full overflow-x-hidden rounded-[2px] border border-ink-dark/14 bg-day-100 p-1">
         <div
           ref={tablistRef}
           role="tablist"
           aria-label="Filter event photographs"
-          className="relative flex flex-wrap items-center gap-1 sm:flex-nowrap sm:justify-between sm:px-1"
+          className="relative flex flex-wrap items-center gap-1 sm:flex-nowrap sm:justify-between"
         >
           {pillStyle.ready && (
             <div
@@ -217,7 +222,7 @@ export function EventGallerySection({ photos, events }: EventGallerySectionProps
                 width: `${pillStyle.width}px`,
                 height: `${pillStyle.height}px`,
               }}
-              className="pointer-events-none absolute top-0 left-0 rounded-[3px] bg-gold-500 transition-all duration-300 ease-out sm:rounded-full"
+              className="pointer-events-none absolute top-0 left-0 rounded-[2px] bg-night-950 transition-all duration-300 ease-out"
             />
           )}
           {eventFilters.map((filter, idx) => {
@@ -235,8 +240,8 @@ export function EventGallerySection({ photos, events }: EventGallerySectionProps
                   setActiveKey(filter.key);
                   setShowAll(false);
                 }}
-                className={`relative z-10 flex-auto cursor-pointer rounded-[3px] px-3 py-2 text-[11px] font-semibold tracking-[0.04em] whitespace-nowrap transition-colors duration-300 sm:flex-1 sm:rounded-full sm:px-5 sm:py-2.5 sm:text-xs ${
-                  selected ? "text-night-950" : "text-ink-light/85 hover:text-ink-light"
+                className={`relative z-10 flex-auto cursor-pointer rounded-[2px] px-3 py-2 text-[11px] font-semibold tracking-[0.04em] whitespace-nowrap transition-colors duration-300 sm:flex-1 sm:px-4 sm:py-2.5 sm:text-xs ${
+                  selected ? "text-ink-light" : "text-ink-dark-muted hover:text-ink-dark"
                 }`}
               >
                 {filter.label}
@@ -254,12 +259,16 @@ export function EventGallerySection({ photos, events }: EventGallerySectionProps
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-x-5 gap-y-12 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
           {displayed.map((photo, index) => {
             const isApiMedia = photo.src.startsWith("/api/media/");
+            const isLeadFrame = activeKey === "all" && displayed.length >= 4 && index === 0;
             return (
-              <div key={`${activeKey}-${photo.id}`}>
-                <ScrollReveal variant="clip-up" delay={(index % 3) * 0.08}>
+              <div
+                key={`${activeKey}-${photo.id}`}
+                className={isLeadFrame ? "sm:col-span-2 xl:col-span-2" : ""}
+              >
+                <ScrollReveal variant="clip-up" delay={(index % 3) * 0.06}>
                   <figure className="group flex flex-col">
                     <button
                       type="button"
@@ -267,21 +276,32 @@ export function EventGallerySection({ photos, events }: EventGallerySectionProps
                         lastTriggerRef.current = e.currentTarget;
                         setLightboxIdx(index);
                       }}
-                      className="relative aspect-[0.8] w-full cursor-pointer overflow-hidden rounded-[2px] bg-day-100 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cobalt-500"
+                      className={`relative w-full cursor-pointer overflow-hidden rounded-[2px] border border-ink-dark/10 bg-day-100 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cobalt-500 ${
+                        isLeadFrame ? "aspect-[16/10]" : "aspect-[4/3]"
+                      }`}
                     >
                       <Image
                         src={photo.src}
                         alt={photo.caption}
                         fill
-                        sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                        sizes={
+                          isLeadFrame
+                            ? "(max-width: 640px) 100vw, (max-width: 1280px) 100vw, 66vw"
+                            : "(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                        }
                         unoptimized={isApiMedia}
                         className="ev-thumb object-cover"
                       />
                     </button>
                     <figcaption className="mt-3 flex items-baseline justify-between gap-4 text-sm leading-snug text-ink-dark">
-                      <span>{photo.caption}</span>
-                      <span className="shrink-0 font-mono text-xs text-ink-dark-muted">
-                        {String(index + 1).padStart(2, "0")}
+                      <span className="flex min-w-0 items-baseline gap-2.5">
+                        <span className="shrink-0 font-mono text-[11px] font-semibold text-gold-700">
+                          {String(index + 1).padStart(2, "0")}
+                        </span>
+                        <span className="text-ink-dark">{photo.caption}</span>
+                      </span>
+                      <span className="shrink-0 rounded-[2px] border border-ink-dark/12 bg-day-white px-2 py-0.5 font-mono text-[10px] font-medium text-ink-dark-muted">
+                        {photo.tag}
                       </span>
                     </figcaption>
                   </figure>
@@ -312,7 +332,7 @@ export function EventGallerySection({ photos, events }: EventGallerySectionProps
             aria-modal="true"
             aria-label="Event photograph viewer"
             onClick={closeLightbox}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-night-950/92 p-4 backdrop-blur-md sm:p-8"
+            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-night-950/92 p-4 backdrop-blur-md sm:p-8"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.96, y: 12 }}

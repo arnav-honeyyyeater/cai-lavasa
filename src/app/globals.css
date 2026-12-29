@@ -9,6 +9,7 @@
   /* Daylight (Act II — Architectural Alabaster) */
   --color-day-50: #f7f8fb;
   --color-day-100: #eef1f7;
+  --color-day-200: #e2e7f1;
   --color-day-white: #ffffff;
 
   /* Inks */
@@ -22,6 +23,7 @@
   --color-gold-500: #c9a148;
   --color-gold-700: #866114;
   --color-cobalt-500: #2e6fb7;
+  --color-cobalt-700: #1d4f8a;
   --color-corona: #f6e7c1;
 
   /* Status */
@@ -402,6 +404,15 @@ body[data-tab-hidden="true"] * {
 [data-offscreen="true"] .stars-twinkle,
 [data-offscreen="true"] .info-ping {
   animation-play-state: paused;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

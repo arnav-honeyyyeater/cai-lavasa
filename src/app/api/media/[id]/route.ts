@@ -5,16 +5,14 @@ import { ensureSchema } from "@/db";
 import { mediaObjects } from "@/db/schema";
 import { getSessionUserFromToken, hasRole, SESSION_COOKIE_NAME } from "@/lib/auth";
 import { readObjectBytes, type StorageBucket } from "@/lib/storage";
-
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { isValidUuid } from "@/lib/security";
 
 export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
   const { id } = await context.params;
-  if (!UUID_RE.test(id)) {
+  if (!isValidUuid(id)) {
     return NextResponse.json({ error: "Invalid media id." }, { status: 400 });
   }
 
@@ -46,6 +44,7 @@ export async function GET(
         "Content-Type": obj.mimeType,
         "Content-Length": String(bytes.length),
         "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
         "Cache-Control":
           obj.bucket === "public-media"
             ? "public, max-age=31536000, immutable"

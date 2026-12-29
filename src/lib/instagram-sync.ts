@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { ensureSchema, getDb } from "@/db";
 import { mediaObjects, newsItems, syncState } from "@/db/schema";
 import { putObject } from "@/lib/storage";
-import { sanitizeExternalUrl, writeAuditLog } from "@/lib/security";
+import { isSafePublicFetchUrl, sanitizeExternalUrl, writeAuditLog } from "@/lib/security";
 import type { SessionUser } from "@/lib/auth";
 
 export interface NormalizedIgPost {
@@ -215,7 +215,7 @@ async function persistRemoteCover(
   postId: string,
   actorId?: string | null
 ): Promise<string | null> {
-  if (!imageUrl) return null;
+  if (!imageUrl || !isSafePublicFetchUrl(imageUrl)) return null;
   const safe = sanitizeExternalUrl(imageUrl);
   if (!safe) return null;
   try {

@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle, EnvelopeSimple, PaperPlaneTilt } from "@phosphor-icons/react";
+import { CalendarCheck, CheckCircle, EnvelopeSimple, PaperPlaneTilt } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/Button";
 import { SITE_INFO } from "@/content/site";
+import { formatDisplayDate } from "@/lib/date-utils";
 
 export interface CommitteeOption {
   id: string;
@@ -11,6 +12,14 @@ export interface CommitteeOption {
   name: string;
   subtitle: string;
   description: string;
+}
+
+export interface IntakeSchedule {
+  isOpen: boolean;
+  cycleLabel: string;
+  interviewDate: string | null;
+  interviewTime: string | null;
+  interviewVenue: string;
 }
 
 const YEAR_OPTIONS = [
@@ -26,7 +35,13 @@ type FieldErrorKey = "fullName" | "email" | "registerNumber" | "program";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function RegistrationForm({ committees }: { committees: CommitteeOption[] }) {
+export function RegistrationForm({
+  committees,
+  intake,
+}: {
+  committees: CommitteeOption[];
+  intake?: IntakeSchedule;
+}) {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [registerNumber, setRegisterNumber] = useState("");
@@ -42,6 +57,9 @@ export function RegistrationForm({ committees }: { committees: CommitteeOption[]
   const [result, setResult] = useState<{
     referenceCode: string;
     confirmationEmailStatus: string;
+    interviewDate: string | null;
+    interviewTime: string | null;
+    interviewVenue: string | null;
     message: string;
   } | null>(null);
 
@@ -113,6 +131,9 @@ export function RegistrationForm({ committees }: { committees: CommitteeOption[]
       setResult({
         referenceCode: data.referenceCode,
         confirmationEmailStatus: data.confirmationEmailStatus,
+        interviewDate: data.interviewDate ?? intake?.interviewDate ?? null,
+        interviewTime: data.interviewTime ?? intake?.interviewTime ?? null,
+        interviewVenue: data.interviewVenue ?? intake?.interviewVenue ?? null,
         message: data.message,
       });
     } catch {
@@ -151,6 +172,26 @@ export function RegistrationForm({ committees }: { committees: CommitteeOption[]
                 : `Queued from ${SITE_INFO.email}`}
             </p>
           </div>
+        </div>
+
+        <div className="mt-5 rounded-[2px] border border-night-950/15 border-l-4 border-l-gold-500 bg-day-50 p-4">
+          <p className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-gold-700 uppercase">
+            <CalendarCheck size={15} weight="bold" />
+            Physical Interview Date
+          </p>
+          <p className="mt-1 text-base font-bold text-ink-dark">
+            {result.interviewDate
+              ? formatDisplayDate(result.interviewDate)
+              : "To be announced via official email"}
+          </p>
+          {result.interviewTime && (
+            <p className="mt-0.5 font-mono text-xs font-semibold text-ink-dark">
+              {result.interviewTime}
+            </p>
+          )}
+          {result.interviewVenue && (
+            <p className="mt-1 text-xs text-ink-dark-muted">{result.interviewVenue}</p>
+          )}
         </div>
 
         <div className="mt-6 flex flex-wrap gap-3">

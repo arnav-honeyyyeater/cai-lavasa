@@ -79,6 +79,11 @@ export function SiteFooter({ onReplayEclipse }: { onReplayEclipse?: () => void }
                 </Link>
               </li>
               <li>
+                <Link href="/tools" className="hover:text-gold-400">
+                  AI Tools Atlas
+                </Link>
+              </li>
+              <li>
                 <Link href="/team" className="hover:text-gold-400">
                   People & Faculty
                 </Link>

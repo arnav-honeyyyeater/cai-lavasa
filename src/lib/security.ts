@@ -16,16 +16,34 @@ export function getClientIp(req: NextRequest): string {
 export function verifySameOrigin(req: NextRequest): boolean {
   const method = req.method.toUpperCase();
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return true;
-  const origin = req.headers.get("origin");
-  if (!origin) return true; // same-origin non-browser or server call
+
+  const secFetchSite = req.headers.get("sec-fetch-site")?.toLowerCase();
+  if (secFetchSite === "cross-site") return false;
+
   const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
-  if (!host) return false;
-  try {
-    const parsed = new URL(origin);
-    return parsed.host === host;
-  } catch {
-    return false;
+  const origin = req.headers.get("origin");
+  if (origin) {
+    if (origin === "null" || !host) return false;
+    try {
+      const parsed = new URL(origin);
+      return parsed.host === host;
+    } catch {
+      return false;
+    }
   }
+
+  const referer = req.headers.get("referer");
+  if (referer) {
+    if (!host) return false;
+    try {
+      const parsed = new URL(referer);
+      return parsed.host === host;
+    } catch {
+      return false;
+    }
+  }
+
+  return true; // same-origin non-browser or server call
 }
 
 export async function isRateLimited(
@@ -78,7 +96,8 @@ export async function writeAuditLog(params: {
 
 export async function requireApiRole(
   req: NextRequest,
-  allowed: AdminRole[]
+  allowed: AdminRole[],
+  options?: { allowPendingPasswordChange?: boolean }
 ): Promise<{ user: SessionUser } | { error: NextResponse }> {
   if (!verifySameOrigin(req)) {
     return {
@@ -101,6 +120,17 @@ export async function requireApiRole(
       ),
     };
   }
+  if (user.mustChangePassword && !options?.allowPendingPasswordChange) {
+    return {
+      error: NextResponse.json(
+        {
+          error: "Password rotation required before accessing admin resources.",
+          code: "PASSWORD_CHANGE_REQUIRED",
+        },
+        { status: 403 }
+      ),
+    };
+  }
   return { user };
 }
 
@@ -115,10 +145,55 @@ export function sanitizeExternalUrl(raw: string | null | undefined): string | nu
   }
 }
 
+/** Blocks SSRF against loopback, private RFC1918, link-local, metadata, and non-HTTPS URLs. */
+export function isSafePublicFetchUrl(raw: string | null | undefined): boolean {
+  if (!raw || !raw.trim()) return false;
+  let u: URL;
+  try {
+    u = new URL(raw.trim());
+  } catch {
+    return false;
+  }
+  if (u.protocol !== "https:") return false;
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host) return false;
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host === "0.0.0.0" ||
+    host === "::1" ||
+    host === "::" ||
+    host.startsWith("fe80:") ||
+    host.startsWith("fc") ||
+    host.startsWith("fd") ||
+    host.startsWith("::ffff:")
+  ) {
+    return false;
+  }
+  const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4Match) {
+    const [a, b] = [Number(ipv4Match[1]), Number(ipv4Match[2])];
+    if (a === 0 || a === 10 || a === 127) return false;
+    if (a === 169 && b === 254) return false;
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if (a === 192 && b === 168) return false;
+    if (a === 100 && b >= 64 && b <= 127) return false;
+  }
+  return true;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isValidUuid(value: string | null | undefined): value is string {
+  return typeof value === "string" && UUID_RE.test(value);
+}
+
 export function csvEscape(value: string | number | null | undefined): string {
   const s = String(value ?? "");
-  // Prevent CSV formula injection in Excel/Sheets
-  const guarded = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  // Prevent CSV formula injection in Excel/Sheets even with leading whitespace
+  const guarded = /^\s*[=+\-@\t\r]/.test(s) ? `'${s}` : s;
   if (/[",\r\n]/.test(guarded)) {
     return `"${guarded.replace(/"/g, '""')}"`;
   }

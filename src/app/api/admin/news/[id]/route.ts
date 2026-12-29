@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { newsItems } from "@/db/schema";
 import {
   getClientIp,
+  isValidUuid,
   requireApiRole,
   sanitizeExternalUrl,
   writeAuditLog,
@@ -28,6 +29,9 @@ export async function PATCH(
   if ("error" in auth) return auth.error;
 
   const { id } = await context.params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid news item ID." }, { status: 400 });
+  }
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid update payload." }, { status: 400 });
@@ -78,6 +82,9 @@ export async function DELETE(
   if ("error" in auth) return auth.error;
 
   const { id } = await context.params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid news item ID." }, { status: 400 });
+  }
   const db = getDb();
   const [deleted] = await db
     .delete(newsItems)

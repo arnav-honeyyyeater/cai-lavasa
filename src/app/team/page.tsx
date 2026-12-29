@@ -23,10 +23,11 @@ export default async function TeamPage({
   const { members, committees } = await getPublicTeamData();
 
   return (
-    <div className="flex min-h-[100dvh] flex-col bg-day-50 text-ink-dark">
+    <div className="flex min-h-[100dvh] flex-col bg-[linear-gradient(to_bottom,var(--color-day-50)_50%,var(--color-night-950)_50%)] text-ink-dark">
       <DirectoryLaptopIntro />
       <SiteHeader defaultTheme="day" />
-      <main data-theme="day" className="mx-auto w-full max-w-[1320px] flex-1 px-4 pt-28 pb-24 sm:px-8">
+      <div data-rubberband="" className="flex flex-1 flex-col">
+        <main data-theme="day" className="mx-auto w-full max-w-[1320px] flex-1 px-4 pt-28 pb-24 sm:px-8">
         <div>
           <Link
             href="/"
@@ -54,6 +55,7 @@ export default async function TeamPage({
         </div>
       </main>
       <SiteFooter />
+      </div>
     </div>
   );
 }

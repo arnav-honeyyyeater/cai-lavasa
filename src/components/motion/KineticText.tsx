@@ -17,8 +17,8 @@ interface KineticTextProps {
 }
 
 /**
- * 1:1 NY Philharmonic (nyphil.org/discover/gustavo) SplitText reveal:
- * Masked upward clip reveal with expo.out easing and ScrollTrigger trigger.
+ * Masked upward clip reveal with expo.out easing and generous descender clearance
+ * so glyphs never slice mid-reveal or remain hidden on anchor jumps.
  */
 export function KineticText({
   text,
@@ -39,25 +39,37 @@ export function KineticText({
 
     const ctx = gsap.context(() => {
       const words = el.querySelectorAll<HTMLElement>("[data-kinetic-word]");
-      gsap.fromTo(
+      const rect = el.getBoundingClientRect();
+
+      if (rect.bottom < 0) {
+        gsap.set(words, { yPercent: 0, opacity: 1 });
+        return;
+      }
+
+      const tween = gsap.fromTo(
         words,
-        { yPercent: 105 },
+        { yPercent: 95, opacity: 0 },
         {
           yPercent: 0,
-          duration: 0.56,
+          opacity: 1,
+          duration: 0.5,
           delay: Math.min(delay, 0.04),
           ease: "expo.out",
-          stagger: Math.min(stagger, 0.035),
+          stagger: Math.min(stagger, 0.025),
           scrollTrigger: {
             trigger: el,
-            start: "top 92%",
+            start: "top 96%",
             once: true,
             fastScrollEnd: true,
-            onLeave: () => gsap.set(words, { yPercent: 0 }),
-            onEnterBack: () => gsap.set(words, { yPercent: 0 }),
+            onLeave: () => gsap.set(words, { yPercent: 0, opacity: 1 }),
+            onEnterBack: () => gsap.set(words, { yPercent: 0, opacity: 1 }),
           },
         }
       );
+
+      if (rect.top < window.innerHeight * 0.96) {
+        tween.play();
+      }
     }, el);
 
     return () => ctx.revert();
@@ -76,7 +88,7 @@ export function KineticText({
           <span
             key={`${word}-${idx}`}
             aria-hidden="true"
-            className="inline-block overflow-hidden align-bottom -my-[0.04em] py-[0.04em]"
+            className="inline-block overflow-hidden align-bottom -my-[0.15em] py-[0.15em]"
           >
             <span
               data-kinetic-word=""

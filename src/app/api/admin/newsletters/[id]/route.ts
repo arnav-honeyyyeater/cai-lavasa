@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { newsletterIssues } from "@/db/schema";
-import { getClientIp, requireApiRole, writeAuditLog } from "@/lib/security";
+import { getClientIp, isValidUuid, requireApiRole, writeAuditLog } from "@/lib/security";
 
 const patchSchema = z.object({
   issueLabel: z.string().trim().min(2).max(40).optional(),
@@ -21,6 +21,9 @@ export async function PATCH(
   if ("error" in auth) return auth.error;
 
   const { id } = await context.params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid issue ID." }, { status: 400 });
+  }
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid newsletter update." }, { status: 400 });
@@ -67,6 +70,9 @@ export async function DELETE(
   if ("error" in auth) return auth.error;
 
   const { id } = await context.params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid issue ID." }, { status: 400 });
+  }
   const db = getDb();
   const [deleted] = await db
     .delete(newsletterIssues)

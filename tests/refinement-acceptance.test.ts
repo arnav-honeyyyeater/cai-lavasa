@@ -30,13 +30,18 @@ describe("Refinement plan static R5 & hydration guardrails", () => {
     expect(globalErr).toContain('./globals.css');
   });
 
-  it("removes raw hex literals from admin UI components while preserving globals.css @theme tokens", () => {
-    for (const rel of [
-      "src/components/admin/AdminLoginForm.tsx",
-      "src/components/admin/AdminDashboard.tsx",
-    ]) {
+  it("removes raw hex literals and em-dashes from admin UI components while preserving globals.css @theme tokens", () => {
+    const adminDir = path.resolve(process.cwd(), "src/components/admin");
+    const adminFiles = fs
+      .readdirSync(adminDir)
+      .filter((name) => /\.(ts|tsx)$/.test(name))
+      .map((name) => path.posix.join("src/components/admin", name));
+    expect(adminFiles.length).toBeGreaterThanOrEqual(8);
+
+    for (const rel of adminFiles) {
       const content = readRepoFile(rel);
       expect(content.match(/#[0-9a-fA-F]{3,8}\b/g), `${rel} should use theme tokens`).toBeNull();
+      expect(content, `${rel} should not contain em-dashes`).not.toContain("—");
     }
 
     const css = readRepoFile("src/app/globals.css");
@@ -64,12 +69,12 @@ describe("Refinement plan static R5 & hydration guardrails", () => {
 
   it("guards useReducedMotion() post-mount to prevent React Hydration Error #418", () => {
     const guardedComponents = [
-      "src/components/motion/ScrollProgressRail.tsx",
       "src/components/motion/ScrollReveal.tsx",
       "src/components/home/TeamPreviewSection.tsx",
       "src/components/home/CommitteesSection.tsx",
       "src/components/home/HeroOrbGoals.tsx",
       "src/components/home/FacultySketchSection.tsx",
+      "src/components/home/FeaturedAiToolsSection.tsx",
     ];
 
     for (const rel of guardedComponents) {
@@ -81,9 +86,32 @@ describe("Refinement plan static R5 & hydration guardrails", () => {
         );
       }
     }
+  });
 
-    const rail = readRepoFile("src/components/motion/ScrollProgressRail.tsx");
-    expect(rail).not.toMatch(/if\s*\(\s*reduced\s*\)\s*return\s+null/);
+  it("enforces scroll physics and visual craft guardrails on homepage components", () => {
+    const hero = readRepoFile("src/components/home/HeroOrbGoals.tsx");
+    expect(hero).not.toContain("dispatchSmoothGlide");
+    expect(hero).not.toContain("isExitingSlide3");
+    expect(hero).toContain("registerSnapProvider");
+
+    const homeDir = path.resolve(process.cwd(), "src/components/home");
+    for (const name of fs.readdirSync(homeDir).filter((n) => n.endsWith(".tsx"))) {
+      const content = fs.readFileSync(path.join(homeDir, name), "utf8");
+      const scrubs = Array.from(content.matchAll(/scrub:\s*([0-9.]+)/g));
+      for (const m of scrubs) {
+        const value = Number(m[1]);
+        expect(value, `${name} scrub value ${value} must be <= 0.3`).toBeLessThanOrEqual(0.3);
+      }
+    }
+
+    const aiTools = readRepoFile("src/components/home/FeaturedAiToolsSection.tsx");
+    expect(aiTools).toContain('from "motion/react"');
+    expect(aiTools).not.toContain('from "framer-motion"');
+    expect(aiTools).toContain('data-theme="day"');
+    expect(aiTools).not.toContain("text-ink-light-muted");
+
+    const newsletter = readRepoFile("src/components/home/NewsletterSection.tsx");
+    expect(newsletter).not.toMatch(/scrub:/);
   });
 
   it("enforces replay=1 without useSearchParams and excludes /admin from ObservatoryCursor", () => {

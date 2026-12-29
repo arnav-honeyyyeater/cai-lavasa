@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useReducedMotion } from "motion/react";
 import { gsap } from "gsap";
+import { acquireScrollLock } from "@/lib/smooth-scroll";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -125,8 +126,7 @@ export function AiToolsDirectory({
 
   useEffect(() => {
     if (!selectedTool) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseLock = acquireScrollLock("tool-modal");
     closeBtnRef.current?.focus();
 
     const onKey = (e: KeyboardEvent) => {
@@ -134,7 +134,7 @@ export function AiToolsDirectory({
     };
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      releaseLock();
       window.removeEventListener("keydown", onKey);
     };
   }, [selectedTool, closeModal]);
@@ -443,7 +443,7 @@ export function AiToolsDirectory({
           aria-modal="true"
           aria-label={selectedTool.name}
           onClick={closeModal}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-night-950/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-night-950/75 p-4 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}

@@ -7,6 +7,7 @@ import {
   events,
   newsItems,
   newsletterIssues,
+  registrationSettings,
   siteGoals,
   teamMembers,
 } from "@/db/schema";
@@ -310,4 +311,28 @@ export async function getPublicCommittees() {
     })
     .from(committees)
     .orderBy(asc(committees.sortOrder));
+}
+
+export async function getPublicRegistrationSettings() {
+  await ensureInitialized();
+  const db = getDb();
+  const [row] = await db
+    .select()
+    .from(registrationSettings)
+    .where(eq(registrationSettings.id, "default"))
+    .limit(1);
+
+  return {
+    isOpen: row?.isOpen ?? true,
+    cycleLabel: row?.cycleLabel ?? "Membership Intake",
+    interviewDate: row?.interviewDate ?? null,
+    interviewTime: row?.interviewTime ?? null,
+    interviewVenue:
+      row?.interviewVenue ??
+      "Block 4, First Floor, Innovation Centre, CHRIST Pune Lavasa",
+    instructions: row?.instructions ?? null,
+    closedMessage:
+      row?.closedMessage ??
+      "Student membership registrations are currently closed. Subscribe to our newsletter for the next intake announcement.",
+  };
 }

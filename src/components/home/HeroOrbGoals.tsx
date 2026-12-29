@@ -23,6 +23,7 @@ import {
   smoothstep,
 } from "@/lib/event-tunnel";
 import { EASE_OUT, useIntroPhase } from "@/lib/intro-phase";
+import { acquireScrollLock, registerSnapProvider } from "@/lib/smooth-scroll";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -181,10 +182,12 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
 
   const hasTunnel = photos.length > 0;
   const loopSlots = useMemo(() => buildDepthLoopSlots(photos.length), [photos.length]);
-  const desktopHeightDvh = hasTunnel ? 360 : 210;
+  const desktopHeightDvh = hasTunnel ? 320 : 200;
 
   useEffect(() => {
     lightboxOpenRef.current = lightboxIdx !== null;
+    if (lightboxIdx === null) return;
+    return acquireScrollLock("hero-lightbox");
   }, [lightboxIdx]);
 
   useEffect(() => {
@@ -231,76 +234,18 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
   }, [isReduced, reducedMotion]);
 
   // Continuous ScrollTrigger scrub: Slide 1 -> Slide 2 (Pillars) -> Slide 3 (Auto-looping Events) -> MANY MORE Portal
+  // Uses honest Lenis proximity snap rest points instead of timer-based auto-glide hijacking.
   useEffect(() => {
     const section = sectionRef.current;
     if (!section || isReduced || reducedMotion) return;
 
     let blinkTimer: number | undefined;
-    let snapTimer: number | undefined;
-    let autoGlidingUntil = 0;
-    let isExitingSlide3 = false;
-    let anchorSuppressUntil = 0;
-    let scrollDir: 1 | -1 = 1;
     let loopPhase = 0;
-    let prevScrollProgress = 0;
     let stage3Envelope = 0;
     let wasTunnelVisible = false;
     const BASE_SPEED = 0.042;
     let vw = stickyStageRef.current?.clientWidth || window.innerWidth;
     let vh = stickyStageRef.current?.clientHeight || window.innerHeight;
-
-    const clearPendingSnap = () => {
-      if (snapTimer !== undefined) {
-        window.clearTimeout(snapTimer);
-        snapTimer = undefined;
-      }
-    };
-
-    const suppressAutoGlide = () => {
-      clearPendingSnap();
-      isExitingSlide3 = false;
-      autoGlidingUntil = 0;
-      anchorSuppressUntil = performance.now() + 1400;
-    };
-
-    const onUserWheelInput = (e: WheelEvent) => {
-      clearPendingSnap();
-      if (isExitingSlide3) {
-        // Only scrolling UP cancels the 3-second Slide 3 exit glide
-        if (e.deltaY < -4) {
-          isExitingSlide3 = false;
-          autoGlidingUntil = 0;
-        }
-        return;
-      }
-      if (performance.now() < autoGlidingUntil) {
-        autoGlidingUntil = 0;
-      }
-    };
-
-    const onUserTouchStart = () => {
-      clearPendingSnap();
-      if (!isExitingSlide3 && performance.now() < autoGlidingUntil) {
-        autoGlidingUntil = 0;
-      }
-    };
-
-    const onAnchorClick = (e: MouseEvent) => {
-      const target = e.target as Element | null;
-      if (target?.closest('a[href^="#"]')) {
-        suppressAutoGlide();
-      }
-    };
-
-    const dispatchSmoothGlide = (targetY: number, duration: number, exitingSlide3 = false) => {
-      isExitingSlide3 = exitingSlide3;
-      autoGlidingUntil = performance.now() + duration * 1000 + 180;
-      window.dispatchEvent(
-        new CustomEvent("cai-scroll-to", {
-          detail: { top: targetY, duration },
-        })
-      );
-    };
 
     const updateTunnelFrames = (phaseVal: number, envelope: number) => {
       if (envelope <= 0.005) {
@@ -367,14 +312,36 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
       ro.observe(stickyStageRef.current);
     }
     window.addEventListener("resize", onResize, { passive: true });
-    window.addEventListener("wheel", onUserWheelInput, { passive: true });
-    window.addEventListener("touchstart", onUserTouchStart, { passive: true });
-    window.addEventListener("hashchange", suppressAutoGlide);
-    window.addEventListener("cai-scroll-top", suppressAutoGlide);
-    document.addEventListener("click", onAnchorClick, true);
     if (hasTunnel) {
       gsap.ticker.add(tickTunnel);
     }
+
+    const syncHeaderTheme = (progress: number) => {
+      const wantTheme = progress >= 0.88 ? "day" : "night";
+      if (section.dataset.theme !== wantTheme) {
+        section.dataset.theme = wantTheme;
+        window.dispatchEvent(new Event("cai-theme-sync"));
+      }
+    };
+
+    const unregisterSnap = registerSnapProvider("hero", () => {
+      const rect = section.getBoundingClientRect();
+      const sectionTop = rect.top + window.scrollY;
+      const scrollable = Math.max(1, section.offsetHeight - window.innerHeight);
+      if (hasTunnel) {
+        return [
+          0,
+          Math.round(sectionTop + 0.26 * scrollable),
+          Math.round(sectionTop + 0.62 * scrollable),
+          Math.round(sectionTop + section.offsetHeight),
+        ];
+      }
+      return [
+        0,
+        Math.round(sectionTop + 0.65 * scrollable),
+        Math.round(sectionTop + section.offsetHeight),
+      ];
+    });
 
     const ctx = gsap.context(() => {
       if (hasTunnel) {
@@ -385,64 +352,17 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
             trigger: section,
             start: "top top",
             end: "bottom bottom",
-            scrub: 0.4,
+            scrub: 0.22,
             invalidateOnRefresh: true,
             onUpdate: (self) => {
               const pr = self.progress;
-              const delta = pr - prevScrollProgress;
-              prevScrollProgress = pr;
-              if (Math.abs(delta) > 0.0001) {
-                scrollDir = delta > 0 ? 1 : -1;
-              }
-
-              if (isExitingSlide3 && performance.now() >= autoGlidingUntil) {
-                isExitingSlide3 = false;
-              }
-              if (pr <= 0.03) {
-                isExitingSlide3 = false;
-              }
-
               stage3Envelope =
-                smoothstep(0.34, 0.41, pr) * (1 - smoothstep(0.79, 0.84, pr));
+                smoothstep(0.42, 0.5, pr) * (1 - smoothstep(0.79, 0.85, pr));
               updateTunnelFrames(loopPhase, stage3Envelope);
-
-              const now = performance.now();
-              if (now >= autoGlidingUntil && now >= anchorSuppressUntil) {
-                const sectionTop = section.offsetTop;
-                const scrollable = Math.max(1, section.offsetHeight - window.innerHeight);
-
-                // Transition Zone 1 (Start of Slide 3): End of Slide 2 -> settle at Slide 3 entry
-                if (scrollDir > 0 && pr >= 0.275 && pr < 0.425) {
-                  clearPendingSnap();
-                  snapTimer = window.setTimeout(() => {
-                    dispatchSmoothGlide(sectionTop + 0.425 * scrollable, 0.9);
-                  }, 60);
-                } else if (scrollDir < 0 && pr > 0.24 && pr <= 0.44) {
-                  clearPendingSnap();
-                  snapTimer = window.setTimeout(() => {
-                    dispatchSmoothGlide(sectionTop + 0.21 * scrollable, 0.85);
-                  }, 120);
-                }
-                // Slide 3 scroll down: exit smoothly in 3.0 seconds regardless of floating video progress
-                else if (scrollDir > 0 && pr >= 0.43 && pr < 0.78) {
-                  clearPendingSnap();
-                  dispatchSmoothGlide(sectionTop + section.offsetHeight, 3.0, true);
-                }
-                // MANY MORE rubber-band portal zone: auto-slide out into Daylight Act II or back into Slide 3
-                else if (pr >= 0.78 && pr < 0.995) {
-                  clearPendingSnap();
-                  if (scrollDir > 0) {
-                    dispatchSmoothGlide(sectionTop + section.offsetHeight, 1.35, true);
-                  } else if (pr <= 0.985) {
-                    snapTimer = window.setTimeout(() => {
-                      dispatchSmoothGlide(sectionTop + 0.68 * scrollable, 0.95);
-                    }, 160);
-                  }
-                }
-              }
+              syncHeaderTheme(pr);
 
               const nextStage: 1 | 2 | 3 | 4 =
-                pr < 0.09 ? 1 : pr < 0.31 ? 2 : pr < 0.84 ? 3 : 4;
+                pr < 0.13 ? 1 : pr < 0.42 ? 2 : pr < 0.84 ? 3 : 4;
               setStage((prev) => {
                 if (prev !== nextStage && nextStage === 2) {
                   setIsBlinking(true);
@@ -451,19 +371,19 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
                 }
                 return prev === nextStage ? prev : nextStage;
               });
-              if ((pr < 0.1 || pr >= 0.28) && openGoalIdRef.current !== null) {
+              if ((pr < 0.13 || pr >= 0.41) && openGoalIdRef.current !== null) {
                 setOpenGoalId(null);
               }
             },
           },
         });
 
-        // SLIDE 1 -> SLIDE 2: Explicit fromTo so reverse scroll ALWAYS restores Slide 1 cleanly
+        // SLIDE 1 -> SLIDE 2 (0.01..0.19): Crisp exit and horizon settle
         if (stage1TitleRef.current) {
           tl.fromTo(
             stage1TitleRef.current,
             { y: 0, opacity: 1 },
-            { y: -18, opacity: 0, duration: 0.06, ease: "power2.inOut" },
+            { y: -18, opacity: 0, duration: 0.08, ease: "power2.inOut" },
             0.01
           );
         }
@@ -471,7 +391,7 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
           tl.fromTo(
             bottomDockRef.current,
             { y: 0, opacity: 1 },
-            { y: 40, opacity: 0, duration: 0.07, ease: "power2.inOut" },
+            { y: 40, opacity: 0, duration: 0.09, ease: "power2.inOut" },
             0.01
           );
         }
@@ -479,7 +399,7 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
           tl.fromTo(
             leftWingRef.current,
             { x: 0, opacity: 1 },
-            { x: -100, opacity: 0, duration: 0.07, ease: "power2.inOut" },
+            { x: -100, opacity: 0, duration: 0.09, ease: "power2.inOut" },
             0.02
           );
         }
@@ -487,7 +407,7 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
           tl.fromTo(
             rightWingRef.current,
             { x: 0, opacity: 1 },
-            { x: 100, opacity: 0, duration: 0.07, ease: "power2.inOut" },
+            { x: 100, opacity: 0, duration: 0.09, ease: "power2.inOut" },
             0.02
           );
         }
@@ -495,7 +415,7 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
           tl.fromTo(
             orbitRingRef.current,
             { yPercent: 0, scale: 1, opacity: 1 },
-            { yPercent: -65, scale: 2.2, opacity: 0, duration: 0.08, ease: "power2.inOut" },
+            { yPercent: -65, scale: 2.2, opacity: 0, duration: 0.1, ease: "power2.inOut" },
             0.02
           );
         }
@@ -503,48 +423,48 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
           tl.fromTo(
             discWrapRef.current,
             { y: "0vh", scale: 1, opacity: 1 },
-            { y: "44vh", scale: 2.0, opacity: 1, duration: 0.11, ease: "power2.inOut" },
+            { y: "44vh", scale: 2.0, opacity: 1, duration: 0.14, ease: "power2.inOut" },
             0.02
           );
         }
         if (stage2TopRef.current) {
           tl.fromTo(
             stage2TopRef.current,
-            { opacity: 0, y: 36 },
-            { opacity: 1, y: 0, duration: 0.07, ease: "power2.out" },
-            0.1
+            { opacity: 0, y: 30 },
+            { opacity: 1, y: 0, duration: 0.08, ease: "power2.out" },
+            0.11
           );
         }
         if (horizonArcRef.current) {
           tl.fromTo(
             horizonArcRef.current,
-            { opacity: 0, y: 90, scale: 0.92 },
-            { opacity: 1, y: 0, scale: 1, duration: 0.07, ease: "power2.out" },
+            { opacity: 0, y: 80, scale: 0.92 },
+            { opacity: 1, y: 0, scale: 1, duration: 0.08, ease: "power2.out" },
             0.11
           );
         }
 
-        // SLIDE 2 -> SLIDE 3: Smooth background recession of CAI logo + circle boundary while Slide 3 flows over it
+        // SLIDE 2 HOLD (0.19..0.36) -> SLIDE 3 (0.38..0.47)
         if (stage2TopRef.current) {
           tl.to(
             stage2TopRef.current,
-            { opacity: 0, y: -28, duration: 0.06, ease: "power2.inOut", immediateRender: false },
-            0.27
+            { opacity: 0, y: -26, duration: 0.07, ease: "power2.inOut", immediateRender: false },
+            0.38
           );
         }
         if (horizonArcRef.current) {
           tl.to(
             horizonArcRef.current,
-            { opacity: 0, y: 24, scale: 0.88, duration: 0.065, ease: "power2.inOut", immediateRender: false },
-            0.27
+            { opacity: 0, y: 24, scale: 0.88, duration: 0.07, ease: "power2.inOut", immediateRender: false },
+            0.38
           );
         }
         if (coronaWrapRef.current) {
           tl.fromTo(
             coronaWrapRef.current,
             { opacity: 1 },
-            { opacity: 0.18, duration: 0.08, ease: "power2.inOut" },
-            0.28
+            { opacity: 0.18, duration: 0.09, ease: "power2.inOut" },
+            0.38
           );
           tl.to(
             coronaWrapRef.current,
@@ -555,63 +475,63 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
         if (discWrapRef.current) {
           tl.to(
             discWrapRef.current,
-            { y: "0vh", scale: 1.35, opacity: 0.22, duration: 0.11, ease: "power2.inOut", immediateRender: false },
-            0.275
+            { y: "0vh", scale: 1.35, opacity: 0.22, duration: 0.09, ease: "power2.inOut", immediateRender: false },
+            0.38
           );
           tl.to(
             discWrapRef.current,
             { opacity: 0, duration: 0.06, ease: "power2.inOut", immediateRender: false },
-            0.81
+            0.8
           );
         }
         if (portalRingRef.current) {
           tl.fromTo(
             portalRingRef.current,
             { scale: 1.65, opacity: 0 },
-            { scale: 1.48, opacity: 0.26, duration: 0.1, ease: "power2.inOut" },
-            0.29
+            { scale: 1.48, opacity: 0.26, duration: 0.09, ease: "power2.inOut" },
+            0.39
           );
           tl.to(
             portalRingRef.current,
             { opacity: 0, duration: 0.06, ease: "power2.inOut", immediateRender: false },
-            0.81
+            0.8
           );
         }
 
-        // SLIDE 3: Arranged Auto-Flowing 3D Event Showcase (0.34..0.86)
+        // SLIDE 3: Auto-flowing 3D Event Showcase (0.42..0.85)
         if (tunnelGlowRef.current) {
           tl.fromTo(
             tunnelGlowRef.current,
-            { opacity: 0, scale: 0.75 },
+            { opacity: 0, scale: 0.78 },
             { opacity: 0.78, scale: 1, duration: 0.07, ease: "power2.out" },
-            0.34
+            0.42
           );
           tl.to(
             tunnelGlowRef.current,
             { opacity: 0, scale: 1.18, duration: 0.05, ease: "power2.in", immediateRender: false },
-            0.81
+            0.8
           );
         }
         if (tunnelHeaderRef.current) {
           tl.fromTo(
             tunnelHeaderRef.current,
-            { opacity: 0, scale: 0.94, y: 20 },
+            { opacity: 0, scale: 0.94, y: 18 },
             { opacity: 1, scale: 1, y: 0, duration: 0.07, ease: "power2.out" },
-            0.35
+            0.43
           );
           tl.to(
             tunnelHeaderRef.current,
-            { opacity: 0, y: -24, scale: 0.96, duration: 0.05, ease: "power2.in", immediateRender: false },
-            0.81
+            { opacity: 0, y: -22, scale: 0.96, duration: 0.05, ease: "power2.in", immediateRender: false },
+            0.8
           );
         }
 
-        // OUT TRANSITION: "MANY MORE" emerges out of the zooming CAI logo into Daylight Slide 4
+        // OUT TRANSITION (0.84..0.99): "MANY MORE" knockout portal opens straight into Daylight Act II
         if (manyMoreLayerRef.current) {
           tl.fromTo(
             manyMoreLayerRef.current,
             { autoAlpha: 0 },
-            { autoAlpha: 1, duration: 0.04, ease: "power2.out" },
+            { autoAlpha: 1, duration: 0.035, ease: "power2.out" },
             0.84
           );
         }
@@ -619,26 +539,26 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
           tl.fromTo(
             manyMoreMaskRef.current,
             { scale: 0.62, opacity: 1 },
-            { scale: 1, opacity: 1, duration: 0.055, ease: "back.out(1.25)" },
+            { scale: 1, opacity: 1, duration: 0.045, ease: "back.out(1.2)" },
             0.84
           );
           tl.to(
             manyMoreMaskRef.current,
-            { scale: 18, duration: 0.09, ease: "power3.in", immediateRender: false },
-            0.9
+            { scale: 20, duration: 0.09, ease: "power3.in", immediateRender: false },
+            0.885
           );
           tl.to(
             manyMoreMaskRef.current,
             { opacity: 0, duration: 0.035, ease: "power2.in", immediateRender: false },
-            0.955
+            0.95
           );
         }
         if (manyMoreBloomRef.current) {
           tl.fromTo(
             manyMoreBloomRef.current,
             { scale: 0.15, opacity: 0 },
-            { scale: 16, opacity: 1, duration: 0.065, ease: "power3.in" },
-            0.925
+            { scale: 18, opacity: 1, duration: 0.065, ease: "power3.in" },
+            0.92
           );
         }
 
@@ -651,10 +571,10 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
             trigger: section,
             start: "top top",
             end: "bottom bottom",
-            scrub: 0.65,
+            scrub: 0.22,
             invalidateOnRefresh: true,
             onUpdate: (self) => {
-              const nextStage: 1 | 2 = self.progress > 0.48 ? 2 : 1;
+              const nextStage: 1 | 2 = self.progress > 0.45 ? 2 : 1;
               setStage((prev) => {
                 if (prev !== nextStage && nextStage === 2) {
                   setIsBlinking(true);
@@ -726,14 +646,10 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
     }, section);
 
     return () => {
-      clearPendingSnap();
+      unregisterSnap();
+      section.dataset.theme = "night";
       window.clearTimeout(blinkTimer);
       window.removeEventListener("resize", onResize);
-      window.removeEventListener("wheel", onUserWheelInput);
-      window.removeEventListener("touchstart", onUserTouchStart);
-      window.removeEventListener("hashchange", suppressAutoGlide);
-      window.removeEventListener("cai-scroll-top", suppressAutoGlide);
-      document.removeEventListener("click", onAnchorClick, true);
       if (hasTunnel) {
         gsap.ticker.remove(tickTunnel);
       }
@@ -1226,10 +1142,20 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 z-55 overflow-hidden bg-day-50 opacity-0 will-change-transform"
             >
-              {/* Daylight destination revealed through the cutout letters */}
-              <div className="absolute inset-0 flex items-center justify-center bg-day-50 px-6 text-center">
-                <p className="font-mono text-xs tracking-[0.22em] text-ink-dark/70 uppercase">
-                  Block 4 Innovation Centre · CHRIST Lavasa
+              {/* Composed Daylight destination revealed through the cutout letters */}
+              <div
+                className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center"
+                style={{
+                  background:
+                    "radial-gradient(circle at 50% 45%, var(--color-day-white) 0%, var(--color-day-50) 68%, var(--color-day-100) 100%)",
+                }}
+              >
+                <span className="h-[2px] w-10 bg-gold-500" />
+                <p className="mt-4 text-sm font-semibold tracking-[0.08em] text-ink-dark">
+                  {SITE_INFO.tagline}
+                </p>
+                <p className="mt-1.5 font-mono text-xs text-ink-dark-muted">
+                  {SITE_INFO.coordinates}
                 </p>
               </div>
 
@@ -1354,7 +1280,7 @@ export function HeroOrbGoals({ goals, photos = [] }: HeroOrbGoalsProps) {
             aria-modal="true"
             aria-label="Event photograph viewer"
             onClick={closeLightbox}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-night-950/92 p-4 backdrop-blur-md sm:p-8"
+            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-night-950/92 p-4 backdrop-blur-md sm:p-8"
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.96, y: 12 }}

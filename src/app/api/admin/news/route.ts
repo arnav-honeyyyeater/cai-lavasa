@@ -10,6 +10,7 @@ import {
   sanitizeExternalUrl,
   writeAuditLog,
 } from "@/lib/security";
+import { verifyPublicMediaId } from "@/lib/media-guard";
 
 const createNewsSchema = z.object({
   title: z.string().trim().min(4).max(160),
@@ -47,6 +48,9 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
+
+  const coverErr = await verifyPublicMediaId(parsed.data.coverObjectId, "image");
+  if (coverErr) return NextResponse.json({ error: coverErr }, { status: 400 });
 
   const db = getDb();
   const [created] = await db

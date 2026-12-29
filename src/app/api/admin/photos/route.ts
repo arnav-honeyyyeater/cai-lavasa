@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { ensureInitialized } from "@/db/seed";
 import { eventPhotos } from "@/db/schema";
 import { getClientIp, requireApiRole, writeAuditLog } from "@/lib/security";
+import { verifyPublicMediaId } from "@/lib/media-guard";
 
 const createPhotoSchema = z.object({
   objectId: z.string().uuid(),
@@ -34,6 +35,11 @@ export async function POST(req: NextRequest) {
       { error: parsed.error.issues[0]?.message || "Invalid photo payload." },
       { status: 400 }
     );
+  }
+
+  const mediaErr = await verifyPublicMediaId(parsed.data.objectId, "image");
+  if (mediaErr) {
+    return NextResponse.json({ error: mediaErr }, { status: 400 });
   }
 
   const db = getDb();

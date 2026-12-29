@@ -9,6 +9,7 @@ import {
   events,
   newsItems,
   newsletterIssues,
+  registrationSettings,
   siteGoals,
   teamMembers,
   type AdminRole,
@@ -91,6 +92,18 @@ export async function runSeed(options?: { forcePasswords?: boolean }): Promise<v
   if ((existingCommittees[0]?.n ?? 0) === 0) {
     await db.insert(committees).values(SEED_COMMITTEES).onConflictDoNothing();
   }
+
+  await db
+    .insert(registrationSettings)
+    .values({
+      id: "default",
+      isOpen: true,
+      cycleLabel: "Membership Intake",
+      interviewVenue: "Block 4, First Floor, Innovation Centre, CHRIST Pune Lavasa",
+      closedMessage:
+        "Student membership registrations are currently closed. Subscribe to our newsletter for the next intake announcement.",
+    })
+    .onConflictDoNothing();
 
   const existingGoals = await db.select({ n: count() }).from(siteGoals);
   if ((existingGoals[0]?.n ?? 0) === 0) {

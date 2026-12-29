@@ -262,7 +262,7 @@ export function FacultySketchSection({ faculty }: FacultySketchSectionProps) {
 
   return (
     <Section id="faculty" theme="day" surface="raised" className="border-t border-ink-dark/10">
-      <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16">
+      <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-14">
         <div className="lg:col-span-5">
           <ScrollReveal variant="clip-up">
             {hasRealPair ? (
@@ -287,7 +287,7 @@ export function FacultySketchSection({ faculty }: FacultySketchSectionProps) {
                     }
                   }}
                   aria-label={`Reveal colour portrait of ${active.fullName}`}
-                  className="relative mx-auto aspect-[3/4] w-full max-w-[420px] cursor-crosshair overflow-hidden rounded-[2px] border border-ink-dark/12 bg-day-50 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cobalt-500"
+                  className="relative mx-auto aspect-[3/4] w-full max-w-[340px] cursor-crosshair overflow-hidden rounded-[2px] border border-ink-dark/14 border-t-2 border-t-gold-500 bg-day-50 shadow-[0_14px_30px_rgba(10,21,48,0.08)] sm:max-w-[380px] lg:max-w-[420px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cobalt-500"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -325,7 +325,7 @@ export function FacultySketchSection({ faculty }: FacultySketchSectionProps) {
                     />
                   </svg>
                 </div>
-                <div className="mx-auto mt-2.5 flex w-full max-w-[420px] items-center justify-between gap-2 font-mono text-xs text-ink-dark-muted">
+                <div className="mx-auto mt-3 flex w-full max-w-[340px] items-center justify-between gap-2 font-mono text-xs text-ink-dark-muted sm:max-w-[380px] lg:max-w-[420px]">
                   <span className="hidden md:inline">
                     {lockedColor
                       ? "Colour locked · Click to sketch"
@@ -336,13 +336,13 @@ export function FacultySketchSection({ faculty }: FacultySketchSectionProps) {
                       ? "Colour locked · Tap for sketch"
                       : "Tap portrait to reveal colour"}
                   </span>
-                  <span className="shrink-0 text-gold-700">
+                  <span className="shrink-0 rounded-[2px] border border-gold-500/35 bg-day-white px-2 py-0.5 text-[11px] font-semibold text-gold-700">
                     {lockedColor ? "Colour" : "Sketch"}
                   </span>
                 </div>
               </>
             ) : (
-              <div className="relative mx-auto aspect-[3/4] w-full max-w-[420px] overflow-hidden rounded-[2px] border border-ink-dark/12">
+              <div className="relative mx-auto aspect-[3/4] w-full max-w-[340px] overflow-hidden rounded-[2px] border border-ink-dark/14 border-t-2 border-t-gold-500 sm:max-w-[380px] lg:max-w-[420px]">
                 <MemberPortrait
                   fullName={active.fullName}
                   roleTitle={active.roleTitle}
@@ -390,12 +390,18 @@ export function FacultySketchSection({ faculty }: FacultySketchSectionProps) {
                     setSelectedIdx(idx);
                     setLockedColor(false);
                   }}
-                  className={`btn-sweep cursor-pointer rounded-[2px] border px-4 py-2 font-mono text-xs transition-colors ${
+                  className={`btn-sweep inline-flex cursor-pointer items-center gap-2 rounded-[2px] border px-4 py-2 font-mono text-xs transition-colors ${
                     idx === selectedIdx
                       ? "border-night-950 bg-night-950 text-ink-light"
                       : "border-ink-dark/20 bg-day-white text-ink-dark hover:border-night-950"
                   }`}
                 >
+                  <span
+                    aria-hidden="true"
+                    className={`relative z-10 h-1.5 w-1.5 rounded-full ${
+                      idx === selectedIdx ? "bg-gold-400" : "bg-ink-dark/25"
+                    }`}
+                  />
                   <span className="relative z-10">
                     {String(idx + 1).padStart(2, "0")} · {member.fullName}
                   </span>

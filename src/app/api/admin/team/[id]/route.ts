@@ -5,10 +5,12 @@ import { getDb } from "@/db";
 import { committees, teamMembers } from "@/db/schema";
 import {
   getClientIp,
+  isValidUuid,
   requireApiRole,
   sanitizeExternalUrl,
   writeAuditLog,
 } from "@/lib/security";
+import { verifyPublicMediaId } from "@/lib/media-guard";
 
 const patchSchema = z.object({
   fullName: z.string().trim().min(2).max(120).optional(),
@@ -31,6 +33,9 @@ export async function PATCH(
   if ("error" in auth) return auth.error;
 
   const { id } = await context.params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid team member ID." }, { status: 400 });
+  }
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid member update." }, { status: 400 });
@@ -65,9 +70,13 @@ export async function PATCH(
     patch.isFacultySpotlight = parsed.data.isFacultySpotlight;
   }
   if (parsed.data.sketchObjectId !== undefined) {
+    const sketchErr = await verifyPublicMediaId(parsed.data.sketchObjectId, "image");
+    if (sketchErr) return NextResponse.json({ error: sketchErr }, { status: 400 });
     patch.sketchObjectId = parsed.data.sketchObjectId;
   }
   if (parsed.data.colorObjectId !== undefined) {
+    const colorErr = await verifyPublicMediaId(parsed.data.colorObjectId, "image");
+    if (colorErr) return NextResponse.json({ error: colorErr }, { status: 400 });
     patch.colorObjectId = parsed.data.colorObjectId;
   }
   if (parsed.data.linkedinUrl !== undefined) {
@@ -105,6 +114,9 @@ export async function DELETE(
   if ("error" in auth) return auth.error;
 
   const { id } = await context.params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid team member ID." }, { status: 400 });
+  }
   const db = getDb();
   const [deleted] = await db
     .delete(teamMembers)

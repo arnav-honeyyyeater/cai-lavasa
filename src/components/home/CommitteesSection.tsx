@@ -8,6 +8,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ArrowUpRight } from "@phosphor-icons/react";
 import { KineticText } from "@/components/motion/KineticText";
 import { Button } from "@/components/ui/Button";
+import { registerSnapProvider } from "@/lib/smooth-scroll";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -45,36 +46,37 @@ const COMMITTEE_LOGO_BY_CODE: Record<string, string> = {
 };
 
 const SURFACE_CLASSES = {
-  night: "bg-night-950 text-ink-light border-night-950 hover:border-gold-500",
-  cobalt: "bg-cobalt-500 text-ink-light border-cobalt-500 hover:border-night-950",
-  white: "bg-day-white text-ink-dark border-ink-dark/12 hover:border-night-950",
-  tinted: "bg-day-100 text-ink-dark border-ink-dark/12 hover:border-night-950",
+  night:
+    "bg-night-950 text-ink-light border-night-950 hover:border-gold-500 hover:shadow-[0_14px_30px_rgba(10,21,48,0.16)]",
+  cobalt:
+    "bg-cobalt-500 text-ink-light border-cobalt-500 hover:border-night-950 hover:shadow-[0_14px_30px_rgba(10,21,48,0.14)]",
+  white:
+    "bg-day-white text-ink-dark border-ink-dark/12 hover:border-night-950/50 hover:shadow-[0_14px_30px_rgba(10,21,48,0.09)]",
+  tinted:
+    "bg-day-50 text-ink-dark border-ink-dark/12 hover:border-night-950/50 hover:shadow-[0_14px_30px_rgba(10,21,48,0.09)]",
 };
 
 const emptySubscribe = () => () => {};
 
-interface CommitteeCardRefs {
-  flip: HTMLDivElement | null;
-  wrapHeader: HTMLDivElement | null;
-  wrapBody: HTMLDivElement | null;
-  wrapFooter: HTMLDivElement | null;
-}
-
 interface CommitteeCardProps {
   committee: PublicCommittee;
   index: number;
+  isLast: boolean;
   isReduced: boolean;
-  onRegisterRef: (index: number, key: keyof CommitteeCardRefs, el: HTMLDivElement | null) => void;
+  onRegisterFlip: (index: number, el: HTMLDivElement | null) => void;
 }
 
-function CommitteeCard({ committee, index, isReduced, onRegisterRef }: CommitteeCardProps) {
+function CommitteeCard({
+  committee,
+  index,
+  isLast,
+  isReduced,
+  onRegisterFlip,
+}: CommitteeCardProps) {
   const outerRef = useRef<HTMLDivElement | null>(null);
   const tiltRef = useRef<HTMLDivElement | null>(null);
   const flipRef = useRef<HTMLDivElement | null>(null);
   const pressureGlowRef = useRef<HTMLDivElement | null>(null);
-  const wrapHeaderRef = useRef<HTMLDivElement | null>(null);
-  const wrapBodyRef = useRef<HTMLDivElement | null>(null);
-  const wrapFooterRef = useRef<HTMLDivElement | null>(null);
 
   const layout = CELL_LAYOUT_BY_CODE[committee.code] ?? {
     span: "lg:col-span-4",
@@ -82,8 +84,9 @@ function CommitteeCard({ committee, index, isReduced, onRegisterRef }: Committee
   };
   const isDarkCell = layout.surface === "night" || layout.surface === "cobalt";
   const logoSrc = COMMITTEE_LOGO_BY_CODE[committee.code];
+  const responsiveSpan = isLast ? `sm:col-span-2 ${layout.span}` : layout.span;
 
-  // Mobile & Tablet (< 1024px): smooth triggered flip & black wrap-off reveal via matchMedia
+  // Mobile & Tablet (< 1024px): crisp one-shot fade-rise with cards always facing forward
   useEffect(() => {
     const outer = outerRef.current;
     const flip = flipRef.current;
@@ -91,63 +94,40 @@ function CommitteeCard({ committee, index, isReduced, onRegisterRef }: Committee
 
     if (isReduced) {
       gsap.set(flip, { rotateY: 0 });
+      gsap.set(outer, { y: 0, opacity: 1 });
       return;
     }
 
     const mm = gsap.matchMedia();
     mm.add("(max-width: 1023px)", () => {
-      const tl = gsap.timeline({ paused: true });
+      gsap.set(flip, { rotateY: 0 });
+      const rect = outer.getBoundingClientRect();
+      if (rect.top < window.innerHeight * 0.92) {
+        gsap.set(outer, { y: 0, opacity: 1 });
+        return;
+      }
 
-      tl.fromTo(
-        flip,
-        { rotateY: 180 },
-        { rotateY: 0, duration: 0.9, ease: "power2.inOut" },
-        0
+      gsap.fromTo(
+        outer,
+        { y: 20, opacity: 0 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.48,
+          ease: "power2.out",
+          scrollTrigger: {
+            trigger: outer,
+            start: "top 92%",
+            once: true,
+          },
+        }
       );
-
-      if (wrapHeaderRef.current) {
-        tl.fromTo(
-          wrapHeaderRef.current,
-          { scaleX: 1 },
-          { scaleX: 0, duration: 0.45, ease: "power2.inOut" },
-          0.45
-        );
-      }
-      if (wrapBodyRef.current) {
-        tl.fromTo(
-          wrapBodyRef.current,
-          { scaleX: 1 },
-          { scaleX: 0, duration: 0.45, ease: "power2.inOut" },
-          0.58
-        );
-      }
-      if (wrapFooterRef.current) {
-        tl.fromTo(
-          wrapFooterRef.current,
-          { scaleX: 1 },
-          { scaleX: 0, duration: 0.45, ease: "power2.inOut" },
-          0.7
-        );
-      }
-
-      const st = ScrollTrigger.create({
-        trigger: outer,
-        start: "top 88%",
-        end: "bottom 12%",
-        invalidateOnRefresh: true,
-        onEnter: () => tl.play(),
-        onEnterBack: () => tl.play(),
-      });
-
-      if (st.progress > 0 || outer.getBoundingClientRect().top < window.innerHeight * 0.88) {
-        tl.progress(1);
-      }
     });
 
     return () => mm.revert();
   }, [index, isReduced]);
 
-  // Cursor inward pressure-bend 3D tilt (cached rect + rAF-batched updates)
+  // Cursor inward pressure-bend 3D tilt (weighted 6.5deg ceiling, cached rect + rAF-batched)
   useEffect(() => {
     const tilt = tiltRef.current;
     const glow = pressureGlowRef.current;
@@ -160,8 +140,8 @@ function CommitteeCard({ committee, index, isReduced, onRegisterRef }: Committee
     const applyTilt = (px: number, py: number, scale: number, transition: string) => {
       const nx = (px - 0.5) * 2;
       const ny = (py - 0.5) * 2;
-      const rotY = (nx * 11).toFixed(2);
-      const rotX = (-ny * 11).toFixed(2);
+      const rotY = (nx * 6.5).toFixed(2);
+      const rotX = (-ny * 6.5).toFixed(2);
       tilt.style.transition = transition;
       tilt.style.transform = `perspective(1100px) rotateX(${rotX}deg) rotateY(${rotY}deg) scale3d(${scale}, ${scale}, 1)`;
 
@@ -195,7 +175,7 @@ function CommitteeCard({ committee, index, isReduced, onRegisterRef }: Committee
         rafId = window.requestAnimationFrame(() => {
           rafId = 0;
           if (!pending) return;
-          applyTilt(pending.px, pending.py, 0.985, "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)");
+          applyTilt(pending.px, pending.py, 0.992, "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)");
           pending = null;
         });
       }
@@ -205,14 +185,14 @@ function CommitteeCard({ committee, index, isReduced, onRegisterRef }: Committee
       if (e.pointerType === "touch") return;
       const norm = getNormalized(e);
       if (!norm) return;
-      applyTilt(norm.px, norm.py, 0.968, "transform 110ms cubic-bezier(0.22, 1, 0.36, 1)");
+      applyTilt(norm.px, norm.py, 0.98, "transform 110ms cubic-bezier(0.22, 1, 0.36, 1)");
     };
 
     const onPointerUp = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
       const norm = getNormalized(e);
       if (!norm) return;
-      applyTilt(norm.px, norm.py, 0.985, "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)");
+      applyTilt(norm.px, norm.py, 0.992, "transform 180ms cubic-bezier(0.22, 1, 0.36, 1)");
     };
 
     const onPointerLeave = () => {
@@ -222,7 +202,7 @@ function CommitteeCard({ committee, index, isReduced, onRegisterRef }: Committee
         window.cancelAnimationFrame(rafId);
         rafId = 0;
       }
-      tilt.style.transition = "transform 680ms cubic-bezier(0.34, 1.56, 0.64, 1)";
+      tilt.style.transition = "transform 600ms cubic-bezier(0.34, 1.56, 0.64, 1)";
       tilt.style.transform = "perspective(1100px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)";
       if (glow) {
         glow.style.opacity = "0";
@@ -246,23 +226,23 @@ function CommitteeCard({ committee, index, isReduced, onRegisterRef }: Committee
   }, [isReduced]);
 
   const pressureGradient = isDarkCell
-    ? "radial-gradient(240px circle at var(--px, 50%) var(--py, 50%), rgba(226,193,116,0.2), transparent 68%)"
-    : "radial-gradient(240px circle at var(--px, 50%) var(--py, 50%), rgba(0,0,28,0.16), transparent 68%)";
+    ? "radial-gradient(240px circle at var(--px, 50%) var(--py, 50%), rgba(226,193,116,0.18), transparent 68%)"
+    : "radial-gradient(240px circle at var(--px, 50%) var(--py, 50%), rgba(10,21,48,0.1), transparent 68%)";
 
   return (
-    <div ref={outerRef} className={`${layout.span} [perspective:1100px]`}>
+    <div ref={outerRef} className={`${responsiveSpan} [perspective:1100px]`}>
       <div
         ref={tiltRef}
-        className="h-full min-h-[256px] lg:min-h-[218px] xl:min-h-[246px] [transform-style:preserve-3d] will-change-transform"
+        className="h-full min-h-[244px] lg:min-h-[214px] xl:min-h-[242px] [transform-style:preserve-3d] will-change-transform"
       >
         <div
           ref={(el) => {
             flipRef.current = el;
-            onRegisterRef(index, "flip", el);
+            onRegisterFlip(index, el);
           }}
-          className="relative h-full min-h-[256px] lg:min-h-[218px] xl:min-h-[246px] [transform-style:preserve-3d] will-change-transform"
+          className="relative h-full min-h-[244px] lg:min-h-[214px] xl:min-h-[242px] [transform-style:preserve-3d] will-change-transform"
         >
-          {/* BACK FACE (logo only, visible as the card enters before flipping) */}
+          {/* BACK FACE (logo only, visible as the card enters on desktop before flipping) */}
           <div
             aria-hidden="true"
             className={`absolute inset-0 flex items-center justify-center rounded-[2px] border p-8 [backface-visibility:hidden] [transform:rotateY(180deg)] ${SURFACE_CLASSES[layout.surface]}`}
@@ -281,23 +261,22 @@ function CommitteeCard({ committee, index, isReduced, onRegisterRef }: Committee
             )}
           </div>
 
-          {/* FRONT FACE (full interactive card with black wrap-off content reveal + pressure overlay) */}
+          {/* FRONT FACE (always legible, zero wipe-bar occlusion) */}
           <Link
             href={`/team?committee=${encodeURIComponent(committee.code)}`}
-            className={`btn-sweep group relative flex h-full min-h-[256px] flex-col justify-between overflow-hidden rounded-[2px] border p-6 lg:min-h-[218px] lg:p-5 xl:min-h-[246px] xl:p-6 transition-colors [backface-visibility:hidden] [transform:rotateY(0deg)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cobalt-500 ${SURFACE_CLASSES[layout.surface]}`}
+            className={`btn-sweep group relative flex h-full min-h-[244px] flex-col justify-between overflow-hidden rounded-[2px] border p-6 transition-[border-color,box-shadow] duration-300 lg:min-h-[214px] lg:p-5 xl:min-h-[242px] xl:p-6 [backface-visibility:hidden] [transform:rotateY(0deg)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cobalt-500 ${SURFACE_CLASSES[layout.surface]}`}
           >
-            {/* Cursor pressure indent overlay */}
             {!isReduced && (
               <div
                 ref={pressureGlowRef}
                 aria-hidden="true"
                 style={{ background: pressureGradient, opacity: 0 }}
-                className="pointer-events-none absolute inset-0 z-15 transition-opacity duration-300"
+                className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-300"
               />
             )}
 
-            {/* Header band: Transparent logo + arrow + black wrap-off panel */}
-            <div className="relative z-10 flex items-start justify-between gap-4 overflow-hidden">
+            {/* Header band: Transparent logo + chapter index + arrow */}
+            <div className="relative z-10 flex items-start justify-between gap-2.5 xl:gap-4">
               <div className="min-w-0 flex-1">
                 {logoSrc ? (
                   <>
@@ -305,7 +284,11 @@ function CommitteeCard({ committee, index, isReduced, onRegisterRef }: Committee
                     <img
                       src={logoSrc}
                       alt={`CAI ${committee.code} committee logo`}
-                      className="h-10 w-auto max-w-[190px] object-contain object-left sm:h-12 lg:h-10 xl:h-12"
+                      className={`h-10 w-auto object-contain object-left sm:h-11 xl:h-11 ${
+                        layout.span === "lg:col-span-3"
+                          ? "max-w-[140px] lg:h-8 lg:max-w-[112px] xl:h-10 xl:max-w-[155px]"
+                          : "max-w-[190px] lg:h-10"
+                      }`}
                     />
                     <span className="sr-only">CAI | {committee.code}</span>
                   </>
@@ -324,34 +307,32 @@ function CommitteeCard({ committee, index, isReduced, onRegisterRef }: Committee
                 )}
               </div>
 
-              <ArrowUpRight
-                size={16}
-                weight="bold"
-                className={`shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-1 group-hover:-translate-y-1 ${
-                  isDarkCell ? "text-ink-light/80" : "text-ink-dark-muted"
-                }`}
-              />
-
-              {!isReduced && (
-                <div
-                  ref={(el) => {
-                    wrapHeaderRef.current = el;
-                    onRegisterRef(index, "wrapHeader", el);
-                  }}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 z-20 origin-right bg-night-950 will-change-transform"
+              <div className="flex shrink-0 items-center gap-2">
+                <span
+                  className={`font-mono text-[11px] font-medium ${
+                    isDarkCell ? "text-ink-light/60" : "text-ink-dark-muted/75"
+                  }`}
+                >
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <ArrowUpRight
+                  size={16}
+                  weight="bold"
+                  className={`transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
+                    isDarkCell ? "text-ink-light/85" : "text-ink-dark-muted"
+                  }`}
                 />
-              )}
+              </div>
             </div>
 
-            {/* Body band: Title + subtitle + description + black wrap-off panel */}
-            <div className="relative z-10 mt-6 overflow-hidden lg:mt-4 xl:mt-6">
+            {/* Body band: Title + subtitle + description */}
+            <div className="relative z-10 mt-6 lg:mt-4 xl:mt-6">
               <h3 className="text-xl font-bold tracking-tight lg:text-lg xl:text-xl">
                 {committee.name}
                 {committee.subtitle.toLowerCase() !== committee.name.toLowerCase() && (
                   <span
                     className={`ml-2 text-sm font-medium ${
-                      isDarkCell ? "text-ink-light/75" : "text-ink-dark-muted"
+                      isDarkCell ? "text-ink-light/80" : "text-ink-dark-muted"
                     }`}
                   >
                     ({committee.subtitle})
@@ -365,25 +346,14 @@ function CommitteeCard({ committee, index, isReduced, onRegisterRef }: Committee
               >
                 {committee.description}
               </p>
-
-              {!isReduced && (
-                <div
-                  ref={(el) => {
-                    wrapBodyRef.current = el;
-                    onRegisterRef(index, "wrapBody", el);
-                  }}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 z-20 origin-right bg-night-950 will-change-transform"
-                />
-              )}
             </div>
 
-            {/* Footer band: member count + black wrap-off panel */}
+            {/* Footer band */}
             <div
-              className={`relative z-10 mt-6 overflow-hidden border-t pt-3 font-mono text-xs lg:mt-4 lg:pt-2.5 xl:mt-6 xl:pt-3 ${
+              className={`relative z-10 mt-6 border-t pt-3 font-mono text-xs lg:mt-4 lg:pt-2.5 xl:mt-6 xl:pt-3 ${
                 isDarkCell
-                  ? "border-ink-light/15 text-ink-light/75"
-                  : "border-ink-dark/10 text-ink-dark-muted"
+                  ? "border-ink-light/16 text-ink-light/80"
+                  : "border-ink-dark/12 text-ink-dark-muted"
               }`}
             >
               <p>
@@ -391,17 +361,6 @@ function CommitteeCard({ committee, index, isReduced, onRegisterRef }: Committee
                   ? `${committee.memberCount} ${committee.memberCount === 1 ? "member" : "members"}`
                   : `Explore CAI | ${committee.code}`}
               </p>
-
-              {!isReduced && (
-                <div
-                  ref={(el) => {
-                    wrapFooterRef.current = el;
-                    onRegisterRef(index, "wrapFooter", el);
-                  }}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 z-20 origin-right bg-night-950 will-change-transform"
-                />
-              )}
             </div>
           </Link>
         </div>
@@ -412,7 +371,7 @@ function CommitteeCard({ committee, index, isReduced, onRegisterRef }: Committee
 
 export function CommitteesSection({ committees }: { committees: PublicCommittee[] }) {
   const sectionRef = useRef<HTMLElement | null>(null);
-  const cardRefs = useRef<CommitteeCardRefs[]>([]);
+  const flipRefs = useRef<(HTMLDivElement | null)[]>([]);
   const reduced = useReducedMotion();
   const mounted = useSyncExternalStore(
     emptySubscribe,
@@ -422,7 +381,6 @@ export function CommitteesSection({ committees }: { committees: PublicCommittee[
 
   const isReduced = mounted && Boolean(reduced);
 
-  // Put featured R&D (NPU) and Media (T2I) first to match the 5+4+3 asymmetric bento rhythm
   const orderPriority = ["NPU", "T2I", "AGI", "NLG", "FIN", "RAG", "EVT"];
   const ordered = [...committees].sort((a, b) => {
     const ia = orderPriority.indexOf(a.code);
@@ -430,83 +388,54 @@ export function CommitteesSection({ committees }: { committees: PublicCommittee[
     return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
   });
 
-  const handleRegisterRef = (
-    index: number,
-    key: keyof CommitteeCardRefs,
-    el: HTMLDivElement | null
-  ) => {
-    if (!cardRefs.current[index]) {
-      cardRefs.current[index] = {
-        flip: null,
-        wrapHeader: null,
-        wrapBody: null,
-        wrapFooter: null,
-      };
-    }
-    cardRefs.current[index][key] = el;
+  const handleRegisterFlip = (index: number, el: HTMLDivElement | null) => {
+    flipRefs.current[index] = el;
   };
 
-  // Desktop (>= 1024px): One unified pinned ScrollTrigger timeline so the entire flip
-  // transition plays slowly & fluidly (scrub: 2.2) and completes before scrolling away.
+  // Desktop (>= 1024px): crisp pinned flip timeline (scrub 0.25) with clean readable hold
   useEffect(() => {
     const section = sectionRef.current;
     if (!section || isReduced) return;
 
     const mm = gsap.matchMedia();
     mm.add("(min-width: 1024px)", () => {
+      const unregisterSnap = registerSnapProvider("committees", () => {
+        const rect = section.getBoundingClientRect();
+        const sectionTop = rect.top + window.scrollY;
+        const scrollable = Math.max(1, section.offsetHeight - window.innerHeight);
+        return [Math.round(sectionTop + 0.72 * scrollable)];
+      });
+
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: section,
           start: "top top",
           end: "bottom bottom",
-          scrub: 2.2,
+          scrub: 0.25,
           invalidateOnRefresh: true,
         },
       });
 
       const stagger = 0.055;
-      const flipDuration = 0.34;
+      const flipDuration = 0.28;
 
       ordered.forEach((_committee, idx) => {
-        const refs = cardRefs.current[idx];
-        if (!refs?.flip) return;
-        const start = idx * stagger;
-
+        const flip = flipRefs.current[idx];
+        if (!flip) return;
         tl.fromTo(
-          refs.flip,
+          flip,
           { rotateY: 180 },
           { rotateY: 0, duration: flipDuration, ease: "power2.inOut" },
-          start
+          idx * stagger
         );
-
-        if (refs.wrapHeader) {
-          tl.fromTo(
-            refs.wrapHeader,
-            { scaleX: 1 },
-            { scaleX: 0, duration: 0.16, ease: "power2.inOut" },
-            start + 0.17
-          );
-        }
-        if (refs.wrapBody) {
-          tl.fromTo(
-            refs.wrapBody,
-            { scaleX: 1 },
-            { scaleX: 0, duration: 0.16, ease: "power2.inOut" },
-            start + 0.22
-          );
-        }
-        if (refs.wrapFooter) {
-          tl.fromTo(
-            refs.wrapFooter,
-            { scaleX: 1 },
-            { scaleX: 0, duration: 0.16, ease: "power2.inOut" },
-            start + 0.27
-          );
-        }
       });
 
-      // Hold buffer so the pinned slide only unsticks after every card flip & reveal ends
-      tl.to({}, { duration: 0.14 }, 0.86);
+      // Readable hold buffer (0.62..1.00) so all 7 cards rest fully open before unsticking
+      tl.to({}, { duration: 0.38 }, 0.62);
+
+      return () => {
+        unregisterSnap();
+      };
     });
 
     return () => mm.revert();
@@ -519,12 +448,14 @@ export function CommitteesSection({ committees }: { committees: PublicCommittee[
       ref={sectionRef}
       data-theme="day"
       className={`relative border-t border-ink-dark/10 bg-day-100 text-ink-dark ${
-        isReduced ? "py-20 sm:py-24 lg:py-28" : "py-20 sm:py-24 lg:min-h-[300dvh] lg:py-0"
+        isReduced ? "py-20 sm:py-24 lg:py-28" : "py-20 sm:py-24 lg:min-h-[200dvh] lg:py-0"
       }`}
     >
       <div
         className={`mx-auto w-full max-w-[1320px] px-4 sm:px-8 ${
-          isReduced ? "" : "lg:sticky lg:top-0 lg:flex lg:min-h-[100dvh] lg:flex-col lg:justify-center lg:py-8 xl:py-12"
+          isReduced
+            ? ""
+            : "lg:sticky lg:top-0 lg:flex lg:min-h-[100dvh] lg:flex-col lg:justify-center lg:py-8 xl:py-12"
         }`}
       >
         <div className="max-w-2xl">
@@ -543,19 +474,20 @@ export function CommitteesSection({ committees }: { committees: PublicCommittee[
           </p>
         </div>
 
-        <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:mt-7 lg:grid-cols-12 xl:mt-10">
+        <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:mt-7 lg:grid-cols-12 xl:mt-9">
           {ordered.map((committee, idx) => (
             <CommitteeCard
               key={committee.id}
               committee={committee}
               index={idx}
+              isLast={idx === ordered.length - 1}
               isReduced={isReduced}
-              onRegisterRef={handleRegisterRef}
+              onRegisterFlip={handleRegisterFlip}
             />
           ))}
         </div>
 
-        <div className="mt-10 flex flex-col items-start justify-between gap-4 border-t border-ink-dark/12 pt-6 sm:flex-row sm:items-center lg:mt-6 lg:pt-4 xl:mt-8 xl:pt-5">
+        <div className="mt-9 flex flex-col items-start justify-between gap-4 border-t border-ink-dark/12 pt-5 sm:flex-row sm:items-center lg:mt-6 lg:pt-4 xl:mt-8 xl:pt-5">
           <p className="text-sm text-ink-dark-muted">
             Student membership intake is open across all seven tracks.
           </p>
