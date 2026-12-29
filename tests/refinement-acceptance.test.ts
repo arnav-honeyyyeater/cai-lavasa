@@ -157,7 +157,7 @@ describe("Refinement plan static R5 & hydration guardrails", () => {
     expect(cursor).toContain("usePathname");
   });
 
-  it("enforces R2 instant /team and /tools navigation and inline Dispatch Reader Drawer on /news", () => {
+  it("enforces R2 instant /team and /tools navigation and playable Matter.js newsroom with inline Dispatch Reader Drawer on /news", () => {
     expect(
       fs.existsSync(path.resolve(process.cwd(), "src/components/team/DirectoryLaptopIntro.tsx"))
     ).toBe(false);
@@ -166,7 +166,13 @@ describe("Refinement plan static R5 & hydration guardrails", () => {
     ).toBe(false);
     expect(
       fs.existsSync(path.resolve(process.cwd(), "src/components/news/InteractiveNewsStage.tsx"))
-    ).toBe(false);
+    ).toBe(true);
+
+    const interactiveStage = readRepoFile("src/components/news/InteractiveNewsStage.tsx");
+    expect(interactiveStage).toContain("matter-js");
+    expect(interactiveStage).toContain("isScrollLocked");
+    expect(interactiveStage).toContain("onOpen");
+    expect(interactiveStage).toContain("Read dispatch");
 
     const teamPage = readRepoFile("src/app/team/page.tsx");
     expect(teamPage).toMatch(/committees\s*=\s*\{committees\}/);
@@ -197,8 +203,9 @@ describe("Refinement plan static R5 & hydration guardrails", () => {
     expect(newsPage).toContain("initialDispatchId");
 
     const newsArchive = readRepoFile("src/components/news/NewsArchiveGrid.tsx");
-    expect(newsArchive).not.toContain("InteractiveNewsStage");
-    expect(newsArchive).not.toContain("matter-js");
+    expect(newsArchive).toContain("InteractiveNewsStage");
+    expect(newsArchive).toContain("Align to grid");
+    expect(newsArchive).toContain("Drop again");
     expect(newsArchive).toContain('role="dialog"');
     expect(newsArchive).toContain('aria-modal="true"');
     expect(newsArchive).toContain("acquireScrollLock");

@@ -1,17 +1,35 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import {
+  ArrowCounterClockwise,
   ArrowLeft,
   ArrowRight,
+  ArrowsOutCardinal,
   ArrowUpRight,
   BookOpenText,
+  GridFour,
   InstagramLogo,
   X,
 } from "@phosphor-icons/react";
 import type { PublicNewsItem } from "@/components/home/FallingNewsSection";
+import { InteractiveNewsStage } from "@/components/news/InteractiveNewsStage";
 import { acquireScrollLock } from "@/lib/smooth-scroll";
+
+function subscribeReducedMotion(onStoreChange: () => void): () => void {
+  const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mql.addEventListener("change", onStoreChange);
+  return () => mql.removeEventListener("change", onStoreChange);
+}
+
+function getReducedMotionSnapshot(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function getReducedMotionServerSnapshot(): boolean {
+  return false;
+}
 
 interface NewsArchiveGridProps {
   items: PublicNewsItem[];
@@ -212,10 +230,19 @@ export function NewsArchiveGrid({ items, initialDispatchId }: NewsArchiveGridPro
   const [polledItems, setPolledItems] = useState<PublicNewsItem[] | null>(null);
   const liveItems = polledItems ?? items;
   const [filter, setFilter] = useState<"all" | "instagram" | "campus">("all");
+  const [viewMode, setViewMode] = useState<"interactive" | "grid">("interactive");
+  const [aligned, setAligned] = useState(false);
+  const [dropVersion, setDropVersion] = useState(0);
   const [activeDispatchId, setActiveDispatchId] = useState<string | null>(() => {
     if (!initialDispatchId) return null;
     return items.some((i) => i.id === initialDispatchId) ? initialDispatchId : null;
   });
+
+  const isReducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    getReducedMotionServerSnapshot
+  );
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -330,6 +357,10 @@ export function NewsArchiveGrid({ items, initialDispatchId }: NewsArchiveGridPro
     : false;
   const activeExternalHref = activeItem ? safeExternalUrl(activeItem.externalUrl) : null;
 
+  const showInteractive = !isReducedMotion && viewMode === "interactive" && filtered.length > 0;
+  const stageItems = filtered.slice(0, 6);
+  const overflowItems = filtered.slice(6);
+
   return (
     <div>
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-ink-dark/12 pb-5">
@@ -341,7 +372,10 @@ export function NewsArchiveGrid({ items, initialDispatchId }: NewsArchiveGridPro
                 key={tab.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setFilter(tab.id)}
+                onClick={() => {
+                  setFilter(tab.id);
+                  setAligned(false);
+                }}
                 className={`cursor-pointer rounded-[2px] border px-4 py-2 font-mono text-xs transition-colors ${
                   active
                     ? "border-night-950 bg-night-950 text-ink-light"
@@ -354,9 +388,52 @@ export function NewsArchiveGrid({ items, initialDispatchId }: NewsArchiveGridPro
           })}
         </div>
 
-        <p className="font-mono text-xs text-ink-dark-muted">
-          Showing {filtered.length} {filtered.length === 1 ? "dispatch" : "dispatches"}
-        </p>
+        {!isReducedMotion && filtered.length > 0 ? (
+          <div className="hidden items-center gap-2 lg:flex">
+            {viewMode === "interactive" && (
+              <>
+                <button
+                  type="button"
+                  aria-pressed={aligned}
+                  onClick={() => setAligned((prev) => !prev)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border border-ink-dark/18 bg-day-white px-3.5 py-2 font-mono text-xs text-ink-dark transition-colors hover:border-night-950"
+                >
+                  {aligned ? <ArrowsOutCardinal size={14} /> : <GridFour size={14} />}
+                  {aligned ? "Release pile" : "Align to grid"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAligned(false);
+                    setDropVersion((v) => v + 1);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border border-ink-dark/18 bg-day-white px-3.5 py-2 font-mono text-xs text-ink-dark transition-colors hover:border-night-950"
+                >
+                  <ArrowCounterClockwise size={14} />
+                  Drop again
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              aria-pressed={viewMode === "grid"}
+              onClick={() => setViewMode((m) => (m === "interactive" ? "grid" : "interactive"))}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border px-3.5 py-2 font-mono text-xs transition-colors ${
+                viewMode === "grid"
+                  ? "border-night-950 bg-night-950 text-ink-light"
+                  : "border-ink-dark/18 bg-day-white text-ink-dark hover:border-night-950"
+              }`}
+            >
+              <GridFour size={14} />
+              {viewMode === "interactive" ? "Static grid" : "Playable desk"}
+            </button>
+          </div>
+        ) : (
+          <p className="font-mono text-xs text-ink-dark-muted">
+            Showing {filtered.length} {filtered.length === 1 ? "dispatch" : "dispatches"}
+          </p>
+        )}
       </div>
 
       {filtered.length === 0 ? (
@@ -364,11 +441,49 @@ export function NewsArchiveGrid({ items, initialDispatchId }: NewsArchiveGridPro
           No dispatches match this filter yet.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((item) => (
-            <NewsGridCard key={item.id} item={item} onOpen={openDrawer} />
-          ))}
-        </div>
+        <>
+          <div className="hidden lg:block">
+            {showInteractive ? (
+              <div>
+                <p className="mb-3 font-mono text-xs text-ink-dark-muted">
+                  Drag and toss cards freely across the page, align them into a reading grid, or
+                  open any dispatch on-site.
+                </p>
+                <InteractiveNewsStage
+                  items={stageItems}
+                  aligned={aligned}
+                  dropVersion={dropVersion}
+                  drawerOpen={Boolean(activeItem)}
+                  onOpen={openDrawer}
+                />
+                {overflowItems.length > 0 && (
+                  <div className="mt-10">
+                    <h2 className="mb-5 font-mono text-xs font-semibold tracking-[0.06em] text-ink-dark-muted">
+                      Earlier dispatches
+                    </h2>
+                    <div className="grid grid-cols-3 gap-6">
+                      {overflowItems.map((item) => (
+                        <NewsGridCard key={item.id} item={item} onOpen={openDrawer} />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-6">
+                {filtered.map((item) => (
+                  <NewsGridCard key={item.id} item={item} onOpen={openDrawer} />
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:hidden">
+            {filtered.map((item) => (
+              <NewsGridCard key={item.id} item={item} onOpen={openDrawer} />
+            ))}
+          </div>
+        </>
       )}
 
       {/* INLINE DISPATCH READER DRAWER */}

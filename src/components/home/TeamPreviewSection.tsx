@@ -141,7 +141,7 @@ export function TeamPreviewSection({ members }: { members: TeamCardMember[] }) {
 
       const onAnchorClick = (e: MouseEvent) => {
         const target = e.target as Element | null;
-        if (target?.closest('a[href^="#"]')) {
+        if (target?.closest('a[href^="#"], a[href^="/#"]')) {
           bypassDetent();
         }
       };

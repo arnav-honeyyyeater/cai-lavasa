@@ -121,12 +121,12 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
 
           <p className="mt-4 max-w-[48ch] text-base leading-relaxed text-ink-dark-muted">
             Campus announcements and live updates from {SITE_INFO.instagramHandle}. Open the
-            newsroom to read full dispatches on-site and browse the complete archive.
+            interactive newsroom to toss, arrange, and read every dispatch on-site.
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <Button href="/news" variant="primary" tone="day">
-              Open news &amp; dispatches
+              Explore interactive news
               <ArrowUpRight size={14} weight="bold" />
             </Button>
             <Button href={SITE_INFO.instagramUrl} external variant="secondary" tone="day">
@@ -138,7 +138,7 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
 
           <p className="mt-5 font-mono text-xs text-ink-dark-muted">
             {liveItems.length} published {liveItems.length === 1 ? "dispatch" : "dispatches"} ·
-            On-site reader &amp; full archive
+            Playable newsroom &amp; full archive
           </p>
 
           {recentLedger.length > 0 && (

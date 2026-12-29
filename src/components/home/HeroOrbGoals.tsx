@@ -294,7 +294,7 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
 
     const onAnchorClick = (e: MouseEvent) => {
       const target = e.target as Element | null;
-      if (target?.closest('a[href^="#"]')) {
+      if (target?.closest('a[href^="#"], a[href^="/#"]')) {
         bypassDetent();
       }
     };
@@ -583,6 +583,13 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
             : "sticky top-0 h-[100dvh] overflow-hidden"
         }
       >
+        <div
+          ref={stage2RubberRef}
+          data-stage2-rubberband=""
+          className={
+            isReduced ? "relative" : "relative h-full w-full will-change-transform"
+          }
+        >
         {/* Drifting multi-depth cosmic starfield */}
         <div
           ref={starsRef}
@@ -769,12 +776,8 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
 
         {/* STAGE 2: FIVE STRATEGIC PILLARS & ORBITAL HORIZON */}
         <div
-          ref={stage2RubberRef}
-          data-stage2-rubberband=""
           className={
-            isReduced
-              ? "md:relative md:border-t md:border-ink-light/12 md:py-16"
-              : "pointer-events-none absolute inset-0 z-35 will-change-transform"
+            isReduced ? "md:relative md:border-t md:border-ink-light/12 md:py-16" : "contents"
           }
         >
           <div
@@ -950,6 +953,7 @@ export function HeroOrbGoals({ goals }: HeroOrbGoalsProps) {
               })}
             </div>
           </div>
+        </div>
         </div>
       </div>
     </section>
