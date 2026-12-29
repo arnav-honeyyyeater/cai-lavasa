@@ -738,4 +738,123 @@ describe("R4 Directories: Projects, Events (.ics + RSVP), Departmental Playbooks
       .where(and(eq(eventRsvps.id, rsvpRecordId)));
     expect(remainingRsvps).toHaveLength(0);
   });
+
+  it("blocks RSVP spoofed X-Forwarded-For rotation and enforces per-email and per-event caps", async () => {
+    const db = getDb();
+    const prevEventLimit = process.env.RSVP_EVENT_MAX_PER_15M;
+
+    const [capEvt] = await db
+      .insert(events)
+      .values({
+        slug: "rate-limit-event-cap-test",
+        title: "Event Rate Limit Test",
+        eventType: "workshop",
+        eventDate: "2027-06-15",
+        summary: "Verifies secondary per-event and per-email RSVP limits.",
+        rsvpEnabled: true,
+        maxCapacity: 50,
+        published: true,
+      })
+      .returning();
+
+    const [ipEvt] = await db
+      .insert(events)
+      .values({
+        slug: "rate-limit-ip-test",
+        title: "IP Rotation Test Event",
+        eventType: "workshop",
+        eventDate: "2027-06-16",
+        summary: "Verifies rightmost hop IP rate limiting.",
+        rsvpEnabled: true,
+        maxCapacity: 100,
+        published: true,
+      })
+      .returning();
+
+    try {
+      // 1. Spoofed prepended X-Forwarded-For hops still hit the 20/15m per-IP cap
+      let ipStatus = 201;
+      for (let i = 0; i < 21; i += 1) {
+        const res = await submitRsvp(
+          makeReq(`http://localhost:3000/api/events/${ipEvt.id}/rsvp`, {
+            method: "POST",
+            headers: { "x-forwarded-for": `10.0.0.${i + 1}, 198.51.100.99` },
+            body: {
+              fullName: `Student ${i}`,
+              email: `ip-test-${i}@christuniversity.in`,
+            },
+          }),
+          { params: Promise.resolve({ id: ipEvt.id }) }
+        );
+        ipStatus = res.status;
+      }
+      expect(ipStatus).toBe(429);
+
+      // 2. Per-email cap (5/15m) triggers across rotated rightmost IPs
+      let emailStatus = 201;
+      for (let i = 0; i < 6; i += 1) {
+        const res = await submitRsvp(
+          makeReq(`http://localhost:3000/api/events/${capEvt.id}/rsvp`, {
+            method: "POST",
+            headers: { "x-forwarded-for": `203.0.113.${20 + i}` },
+            body: {
+              fullName: "Same Email Tester",
+              email: "repeat.email@christuniversity.in",
+            },
+          }),
+          { params: Promise.resolve({ id: capEvt.id }) }
+        );
+        emailStatus = res.status;
+      }
+      expect(emailStatus).toBe(429);
+
+      // 3. Per-event cap triggers across distinct IPs and distinct emails
+      process.env.RSVP_EVENT_MAX_PER_15M = "3";
+      const [strictEvt] = await db
+        .insert(events)
+        .values({
+          slug: "strict-per-event-cap",
+          title: "Strict Per-Event Cap",
+          eventType: "workshop",
+          eventDate: "2027-06-17",
+          summary: "Verifies per-event rate cap stops distributed fake fills.",
+          rsvpEnabled: true,
+          maxCapacity: 50,
+          published: true,
+        })
+        .returning();
+
+      try {
+        let evtStatus = 201;
+        for (let i = 0; i < 4; i += 1) {
+          const res = await submitRsvp(
+            makeReq(`http://localhost:3000/api/events/${strictEvt.id}/rsvp`, {
+              method: "POST",
+              headers: { "x-forwarded-for": `198.51.100.${150 + i}` },
+              body: {
+                fullName: `Distinct ${i}`,
+                email: `strict-${i}@christuniversity.in`,
+              },
+            }),
+            { params: Promise.resolve({ id: strictEvt.id }) }
+          );
+          evtStatus = res.status;
+        }
+        expect(evtStatus).toBe(429);
+
+        const inserted = await db
+          .select()
+          .from(eventRsvps)
+          .where(eq(eventRsvps.eventId, strictEvt.id));
+        expect(inserted).toHaveLength(3);
+      } finally {
+        await db.delete(events).where(eq(events.id, strictEvt.id));
+      }
+    } finally {
+      if (prevEventLimit === undefined) delete process.env.RSVP_EVENT_MAX_PER_15M;
+      else process.env.RSVP_EVENT_MAX_PER_15M = prevEventLimit;
+      await db.delete(events).where(eq(events.id, capEvt.id));
+      await db.delete(events).where(eq(events.id, ipEvt.id));
+    }
+  });
 });

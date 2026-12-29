@@ -4,11 +4,33 @@ import { ensureSchema, getDb } from "@/db";
 import { auditLogs, loginAttempts, type AdminRole } from "@/db/schema";
 import { getSessionUserFromToken, hasRole, SESSION_COOKIE_NAME, type SessionUser } from "./auth";
 
+function parseTrustedProxyHops(): number {
+  const raw = process.env.TRUSTED_PROXY_HOPS?.trim();
+  if (!raw) return 1;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < 1) return 1;
+  return Math.min(10, parsed);
+}
+
+/**
+ * Extracts client IP from the trusted rightmost hop of X-Forwarded-For so
+ * attackers cannot bypass rate limits by prepending spoofed header entries.
+ */
 export function getClientIp(req: NextRequest): string {
   const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim().slice(0, 64);
-  const realIp = req.headers.get("x-real-ip");
-  if (realIp) return realIp.trim().slice(0, 64);
+  if (forwarded) {
+    const hops = forwarded
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (hops.length > 0) {
+      const trustedHops = parseTrustedProxyHops();
+      const idx = Math.max(0, hops.length - trustedHops);
+      return hops[idx].slice(0, 64);
+    }
+  }
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp.slice(0, 64);
   return "127.0.0.1";
 }
 

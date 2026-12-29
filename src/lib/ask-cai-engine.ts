@@ -6,6 +6,14 @@ import {
   type AskCaiHighlight,
   type AskCaiRetrievalResult,
 } from "@/lib/ask-cai-retrieval";
+import { isRequestRateLimited, recordAttempt } from "@/lib/security";
+
+function parseGeminiGlobalLimit(): number {
+  const raw = process.env.ASK_CAI_GEMINI_MAX_PER_10M?.trim();
+  if (!raw) return 30;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 30;
+}
 
 export type AskCaiMode = "local" | "gemini" | "local-fallback";
 
@@ -640,6 +648,19 @@ export async function runAskCaiQuery(rawQuery: string): Promise<AskCaiResponse> 
       highlights: retrieval.highlights,
     };
   }
+
+  // Global spend guard: cap external Gemini calls per 10-minute window even under distributed traffic
+  const geminiGlobalKey = "ask-cai:gemini:global";
+  const maxGeminiCalls = parseGeminiGlobalLimit();
+  if (await isRequestRateLimited(geminiGlobalKey, maxGeminiCalls, 10)) {
+    return {
+      answer: stripEmDashes(buildGroundedFallbackAnswer(retrieval)),
+      mode: "local-fallback",
+      links: verifiedLinks,
+      highlights: retrieval.highlights,
+    };
+  }
+  await recordAttempt(geminiGlobalKey, true);
 
   try {
     const geminiText = await callGeminiSynthesis(query, retrieval, apiKey);

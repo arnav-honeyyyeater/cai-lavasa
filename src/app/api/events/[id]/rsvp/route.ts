@@ -38,6 +38,13 @@ const rsvpSchema = z.object({
     .default(""),
 });
 
+function parseRsvpEventLimit(): number {
+  const raw = process.env.RSVP_EVENT_MAX_PER_15M?.trim();
+  if (!raw) return 40;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 40;
+}
+
 class RsvpConflictError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -83,17 +90,51 @@ export async function POST(
   const db = getDb();
   const todayIst = getTodayIstDate();
   const normalizedEmail = parsed.data.email.toLowerCase();
+  const emailRateKey = `rsvp-email:${normalizedEmail}`;
+  if (await isRequestRateLimited(emailRateKey, 5, 15)) {
+    return NextResponse.json(
+      {
+        error:
+          "Too many RSVP attempts for this email. Please wait a few minutes and try again.",
+      },
+      { status: 429 }
+    );
+  }
+  await recordAttempt(emailRateKey, true);
 
   const matchClause = isValidUuid(trimmedId)
     ? or(eq(events.id, trimmedId), eq(events.slug, trimmedId))
     : eq(events.slug, trimmedId);
+
+  const [targetEvent] = await db
+    .select({ id: events.id })
+    .from(events)
+    .where(and(matchClause, eq(events.published, true)))
+    .limit(1);
+
+  if (!targetEvent) {
+    return NextResponse.json({ error: "Event not found." }, { status: 404 });
+  }
+
+  const eventRateKey = `rsvp-event:${targetEvent.id}`;
+  const eventLimit = parseRsvpEventLimit();
+  if (await isRequestRateLimited(eventRateKey, eventLimit, 15)) {
+    return NextResponse.json(
+      {
+        error:
+          "This session is receiving high RSVP volume right now. Please try again in a few minutes.",
+      },
+      { status: 429 }
+    );
+  }
+  await recordAttempt(eventRateKey, true);
 
   try {
     const result = await db.transaction(async (tx) => {
       const [event] = await tx
         .select()
         .from(events)
-        .where(and(matchClause, eq(events.published, true)))
+        .where(and(eq(events.id, targetEvent.id), eq(events.published, true)))
         .for("update")
         .limit(1);
 

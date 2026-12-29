@@ -1,11 +1,13 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { eq } from "drizzle-orm";
 import { getDb, resetDbForTests } from "@/db";
 import {
   committees,
   departmentPlaybooks,
   eventRsvps,
   events,
+  loginAttempts,
   memberRegistrations,
   newsItems,
   projects,
@@ -35,6 +37,7 @@ describe("Ask CAI grounding, cost control, security & Gemini fallback", () => {
   const originalGeminiKey = process.env.GEMINI_API_KEY;
   const originalGoogleKey = process.env.GOOGLE_AI_STUDIO_API_KEY;
   const originalGeminiModel = process.env.GEMINI_MODEL;
+  const originalGeminiCap = process.env.ASK_CAI_GEMINI_MAX_PER_10M;
 
   beforeAll(async () => {
     process.env.DATABASE_URL = "pglite://memory";
@@ -50,6 +53,8 @@ describe("Ask CAI grounding, cost control, security & Gemini fallback", () => {
     else process.env.GOOGLE_AI_STUDIO_API_KEY = originalGoogleKey;
     if (originalGeminiModel === undefined) delete process.env.GEMINI_MODEL;
     else process.env.GEMINI_MODEL = originalGeminiModel;
+    if (originalGeminiCap === undefined) delete process.env.ASK_CAI_GEMINI_MAX_PER_10M;
+    else process.env.ASK_CAI_GEMINI_MAX_PER_10M = originalGeminiCap;
   });
 
   afterAll(async () => {
@@ -315,5 +320,66 @@ describe("Ask CAI grounding, cost control, security & Gemini fallback", () => {
     expect(zeroKeywordJoined).toContain("Committee NPU");
     expect(zeroKeywordJoined).toContain("Departmental Playbook (School of Law)");
     expect(zeroKeywordJoined).toContain("Upcoming Event");
+  });
+
+  it("blocks spoofed X-Forwarded-For rotation on POST /api/ask-cai and enforces the global Gemini spend cap", async () => {
+    // 1. Rotating spoofed left-side hops cannot bypass the 30/10m per-IP limit
+    let status = 200;
+    for (let i = 0; i < 31; i += 1) {
+      const r = await askCaiRoute(
+        makeReq({ query: "hello" }, { "x-forwarded-for": `10.0.0.${i + 1}, 198.51.100.88` })
+      );
+      status = r.status;
+    }
+    expect(status).toBe(429);
+
+    // 2. Global Gemini cap hard-limits paid upstream calls across distinct IPs
+    const db = getDb();
+    await db
+      .delete(loginAttempts)
+      .where(eq(loginAttempts.identifier, "ask-cai:gemini:global"));
+
+    process.env.GEMINI_API_KEY = "AIzaSyGlobalCapTestKey";
+    process.env.ASK_CAI_GEMINI_MAX_PER_10M = "2";
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [{ text: "Concise grounded Gemini answer." }],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      )
+    );
+
+    const openQuery =
+      "Compare Ollama and Cursor and recommend a learning plan for students";
+
+    const first = await askCaiRoute(
+      makeReq({ query: openQuery }, { "x-forwarded-for": "203.0.113.101" })
+    );
+    expect(first.status).toBe(200);
+    expect((await first.json()).mode).toBe("gemini");
+
+    const second = await askCaiRoute(
+      makeReq({ query: openQuery }, { "x-forwarded-for": "203.0.113.102" })
+    );
+    expect(second.status).toBe(200);
+    expect((await second.json()).mode).toBe("gemini");
+
+    const third = await askCaiRoute(
+      makeReq({ query: openQuery }, { "x-forwarded-for": "203.0.113.103" })
+    );
+    expect(third.status).toBe(200);
+    const thirdJson = await third.json();
+    expect(thirdJson.mode).toBe("local-fallback");
+    expect(thirdJson.links.length).toBeGreaterThan(0);
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
 });

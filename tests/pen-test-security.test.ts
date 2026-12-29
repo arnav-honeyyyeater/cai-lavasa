@@ -6,7 +6,7 @@ import { getDb, resetDbForTests } from "@/db";
 import { runSeed } from "@/db/seed";
 import { adminUsers, attendanceSessions, mediaObjects } from "@/db/schema";
 import { createSession, SESSION_COOKIE_NAME } from "@/lib/auth";
-import { csvEscape, isSafePublicFetchUrl, verifySameOrigin } from "@/lib/security";
+import { csvEscape, getClientIp, isSafePublicFetchUrl, verifySameOrigin } from "@/lib/security";
 import { localPathFor, putObject } from "@/lib/storage";
 import { POST as login } from "@/app/api/auth/login/route";
 import { POST as changePassword } from "@/app/api/auth/change-password/route";
@@ -239,6 +239,50 @@ describe("Pen-test security controls & admin bug regressions", () => {
     expect(csvEscape("  =SUM(A1:A2)")).toBe("'  =SUM(A1:A2)");
     expect(csvEscape("\t+cmd|' /C calc'!A0")).toBe("'\t+cmd|' /C calc'!A0");
     expect(csvEscape("safe text")).toBe("safe text");
+  });
+
+  it("extracts client IP from the trusted rightmost X-Forwarded-For hop and honors TRUSTED_PROXY_HOPS", () => {
+    const prevHops = process.env.TRUSTED_PROXY_HOPS;
+    try {
+      delete process.env.TRUSTED_PROXY_HOPS;
+      expect(
+        getClientIp(
+          makeReq("http://localhost:3000/api/health", {
+            headers: { "x-forwarded-for": "1.2.3.4, 203.0.113.9" },
+          })
+        )
+      ).toBe("203.0.113.9");
+
+      expect(
+        getClientIp(
+          makeReq("http://localhost:3000/api/health", {
+            headers: { "x-forwarded-for": "1.2.3.4, , 198.51.100.7 , " },
+          })
+        )
+      ).toBe("198.51.100.7");
+
+      expect(
+        getClientIp(
+          makeReq("http://localhost:3000/api/health", {
+            headers: { "x-real-ip": "192.0.2.55" },
+          })
+        )
+      ).toBe("192.0.2.55");
+
+      expect(getClientIp(makeReq("http://localhost:3000/api/health"))).toBe("127.0.0.1");
+
+      process.env.TRUSTED_PROXY_HOPS = "2";
+      expect(
+        getClientIp(
+          makeReq("http://localhost:3000/api/health", {
+            headers: { "x-forwarded-for": "1.2.3.4, 203.0.113.9, 10.0.0.1" },
+          })
+        )
+      ).toBe("203.0.113.9");
+    } finally {
+      if (prevHops === undefined) delete process.env.TRUSTED_PROXY_HOPS;
+      else process.env.TRUSTED_PROXY_HOPS = prevHops;
+    }
   });
 
   it("enforces global per-username lockout even when X-Forwarded-For is spoofed", async () => {
