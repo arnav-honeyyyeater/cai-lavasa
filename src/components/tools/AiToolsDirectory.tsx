@@ -7,8 +7,12 @@ import { acquireScrollLock } from "@/lib/smooth-scroll";
 import {
   ArrowRight,
   ArrowUpRight,
+  BookOpenText,
   ChartBar,
+  Check,
+  Copy,
   MagnifyingGlass,
+  ShieldCheck,
   Sparkle,
   SquaresFour,
   X,
@@ -23,6 +27,7 @@ import {
   type AiToolCategory,
   type AiToolItem,
 } from "@/content/ai-tools";
+import type { PublicPlaybookItem } from "@/lib/public-data";
 import { AiToolLogo } from "@/components/tools/AiToolLogo";
 import { Button } from "@/components/ui/Button";
 
@@ -31,6 +36,8 @@ const emptySubscribe = () => () => {};
 interface AiToolsDirectoryProps {
   initialCategory?: string;
   initialToolId?: string;
+  initialDepartment?: string;
+  playbooks?: PublicPlaybookItem[];
 }
 
 function resolveInitialCategory(raw?: string): AiToolCategory | "All" {
@@ -40,9 +47,28 @@ function resolveInitialCategory(raw?: string): AiToolCategory | "All" {
   return matched ?? "All";
 }
 
+function resolveInitialPlaybookSlug(
+  playbooks: PublicPlaybookItem[],
+  initialDepartment?: string
+): string | null {
+  if (playbooks.length === 0) return null;
+  if (initialDepartment) {
+    const q = initialDepartment.trim().toLowerCase();
+    const matched = playbooks.find(
+      (p) =>
+        p.slug.toLowerCase() === q ||
+        p.department.toLowerCase().includes(q)
+    );
+    if (matched) return matched.slug;
+  }
+  return playbooks[0].slug;
+}
+
 export function AiToolsDirectory({
   initialCategory,
   initialToolId,
+  initialDepartment,
+  playbooks = [],
 }: AiToolsDirectoryProps) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<AiToolCategory | "All">(() =>
@@ -58,6 +84,11 @@ export function AiToolsDirectory({
     return AI_TOOLS.find((t) => t.id === initialToolId) ?? null;
   });
 
+  const [activePlaybookSlug, setActivePlaybookSlug] = useState<string | null>(() =>
+    resolveInitialPlaybookSlug(playbooks, initialDepartment)
+  );
+  const [copiedPromptKey, setCopiedPromptKey] = useState<string | null>(null);
+
   const reduced = useReducedMotion();
   const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const isReduced = mounted && Boolean(reduced);
@@ -66,6 +97,12 @@ export function AiToolsDirectory({
   const hasAnimatedRef = useRef(false);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  const toolById = useMemo(
+    () => new Map(AI_TOOLS.map((t) => [t.id, t])),
+    []
+  );
 
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = { All: AI_TOOLS.length };
@@ -88,7 +125,7 @@ export function AiToolsDirectory({
     [query, category, pricing, licenseType, deployment, sort]
   );
 
-  // Staggered entrance when opening /tools
+  // Immediate subtle entrance on /tools with zero artificial blocking delay
   useEffect(() => {
     if (isReduced || hasAnimatedRef.current) return;
     const grid = gridRef.current;
@@ -100,14 +137,13 @@ export function AiToolsDirectory({
     hasAnimatedRef.current = true;
     const tween = gsap.fromTo(
       Array.from(cards).slice(0, 18),
-      { y: 28, opacity: 0 },
+      { y: 12, opacity: 0.92 },
       {
         y: 0,
         opacity: 1,
-        duration: 0.55,
-        delay: 0.3,
-        stagger: 0.02,
-        ease: "power3.out",
+        duration: 0.32,
+        stagger: 0.015,
+        ease: "power2.out",
         clearProps: "transform,opacity",
       }
     );
@@ -116,6 +152,12 @@ export function AiToolsDirectory({
       tween.kill();
     };
   }, [isReduced]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const closeModal = useCallback(() => {
     setSelectedTool(null);
@@ -139,6 +181,34 @@ export function AiToolsDirectory({
     };
   }, [selectedTool, closeModal]);
 
+  const handleCopyPrompt = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Fallback for restricted clipboard environments
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+    }
+    setCopiedPromptKey(key);
+    if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopiedPromptKey((curr) => (curr === key ? null : curr));
+    }, 2000);
+  };
+
+  const activePlaybook = useMemo(() => {
+    if (playbooks.length === 0) return null;
+    return (
+      playbooks.find((p) => p.slug === activePlaybookSlug) ?? playbooks[0]
+    );
+  }, [playbooks, activePlaybookSlug]);
+
   const hasActiveFilters =
     Boolean(query) ||
     category !== "All" ||
@@ -156,7 +226,7 @@ export function AiToolsDirectory({
 
   return (
     <div>
-      {/* Rounded Pill Search Bar + Live Counter matching reference */}
+      {/* Rounded Pill Search Bar + Live Counter */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <form
           onSubmit={(e) => e.preventDefault()}
@@ -304,7 +374,7 @@ export function AiToolsDirectory({
         </select>
       </div>
 
-      {/* Tools Grid matching reference card layout */}
+      {/* Tools Grid */}
       {filteredTools.length === 0 ? (
         <div className="mt-10 rounded-[18px] border border-ink-dark/12 bg-day-white p-12 text-center">
           <p className="text-base font-semibold text-ink-dark">
@@ -354,7 +424,6 @@ export function AiToolsDirectory({
                 }}
                 className="group relative flex h-full cursor-pointer flex-col justify-between overflow-hidden rounded-[18px] border border-ink-dark/12 bg-day-white p-6 text-left shadow-[0_8px_24px_rgba(10,21,48,0.04)] transition-all hover:border-night-950/45 hover:shadow-[0_16px_36px_rgba(10,21,48,0.09)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cobalt-500"
               >
-                {/* Subtle corner sheen */}
                 <div
                   aria-hidden="true"
                   className={`pointer-events-none absolute top-0 right-0 h-28 w-44 rounded-bl-full bg-gradient-to-bl ${cardAccentGlow} to-transparent`}
@@ -378,7 +447,6 @@ export function AiToolsDirectory({
                     />
                   </div>
 
-                  {/* Logo + Title + Model */}
                   <div className="mt-4 flex items-start gap-3.5">
                     <AiToolLogo
                       id={tool.id}
@@ -399,7 +467,6 @@ export function AiToolsDirectory({
                     </div>
                   </div>
 
-                  {/* Feature Chips */}
                   <div className="mt-4 flex flex-wrap gap-1.5">
                     {tool.highlights.slice(0, 3).map((tag) => (
                       <span
@@ -413,7 +480,6 @@ export function AiToolsDirectory({
                   </div>
                 </div>
 
-                {/* Bottom Action Pill + Pricing */}
                 <div className="relative z-10 mt-5 flex items-center justify-between gap-3 border-t border-ink-dark/10 pt-4">
                   <a
                     href={tool.url}
@@ -434,6 +500,210 @@ export function AiToolsDirectory({
             );
           })}
         </div>
+      )}
+
+      {/* CHRIST STUDENT WORKFLOWS / DEPARTMENTAL AI PLAYBOOKS */}
+      {playbooks.length > 0 && (
+        <section
+          id="playbooks"
+          aria-labelledby="departmental-playbooks-heading"
+          className="mt-20 scroll-mt-28 border-t border-ink-dark/14 pt-14"
+        >
+          <div className="max-w-3xl">
+            <p className="font-sans text-xs font-semibold tracking-[0.14em] text-gold-700 uppercase">
+              CHRIST Student Workflows
+            </p>
+            <h2
+              id="departmental-playbooks-heading"
+              className="mt-2 text-3xl font-extrabold tracking-tight text-night-950 sm:text-4xl"
+            >
+              Departmental AI Playbooks
+            </h2>
+            <p className="mt-2.5 text-sm leading-relaxed text-ink-dark-muted sm:text-base">
+              Practical tool stacks, copy-ready starter prompts, and ethical verification
+              checklists tailored to academic disciplines at CHRIST Pune Lavasa.
+            </p>
+          </div>
+
+          {/* Department selector pills */}
+          <div
+            role="group"
+            aria-label="Select department playbook"
+            className="mt-7 flex flex-wrap gap-2"
+          >
+            {playbooks.map((playbook) => {
+              const active = activePlaybook?.slug === playbook.slug;
+              return (
+                <button
+                  key={playbook.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setActivePlaybookSlug(playbook.slug)}
+                  className={`cursor-pointer rounded-full border px-4 py-2 text-xs font-semibold transition-all ${
+                    active
+                      ? "border-night-950 bg-night-950 text-ink-light ring-2 ring-gold-400/50"
+                      : "border-ink-dark/14 bg-day-white text-ink-dark hover:border-night-950"
+                  }`}
+                >
+                  {playbook.department}
+                </button>
+              );
+            })}
+          </div>
+
+          {activePlaybook && (
+            <div className="mt-6 overflow-hidden rounded-[18px] border border-ink-dark/14 bg-day-white shadow-[0_12px_32px_rgba(10,21,48,0.06)]">
+              {/* Playbook Header */}
+              <div className="border-b border-ink-dark/10 bg-night-950 p-6 text-ink-light sm:p-8">
+                <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-gold-400">
+                  <BookOpenText size={14} weight="bold" />
+                  {activePlaybook.department}
+                </span>
+                <h3 className="mt-2 text-2xl font-bold tracking-tight text-ink-light">
+                  {activePlaybook.title}
+                </h3>
+                <p className="mt-2 max-w-[70ch] text-sm leading-relaxed text-ink-light-muted">
+                  {activePlaybook.summary}
+                </p>
+
+                {/* Recommended Tool Chips (click opens tool modal) */}
+                {activePlaybook.recommendedToolIds.length > 0 && (
+                  <div className="mt-5">
+                    <p className="mb-2 font-mono text-[11px] font-semibold text-ink-light-muted">
+                      Recommended Tools (select to inspect)
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {activePlaybook.recommendedToolIds.map((toolId) => {
+                        const tool = toolById.get(toolId);
+                        if (!tool) return null;
+                        return (
+                          <button
+                            key={tool.id}
+                            type="button"
+                            onClick={(e) => {
+                              lastTriggerRef.current = e.currentTarget;
+                              setSelectedTool(tool);
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-gold-400/35 bg-night-900 px-3.5 py-1.5 text-xs font-semibold text-ink-light transition-colors hover:border-gold-400 hover:bg-gold-500 hover:text-night-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-400"
+                          >
+                            <Sparkle size={12} weight="fill" className="text-gold-400" />
+                            <span>{tool.name}</span>
+                            <span className="font-mono text-[10px] opacity-80">
+                              {tool.pricing}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Starter Prompts + Verification Checklist */}
+              <div className="grid grid-cols-1 divide-y divide-ink-dark/10 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+                <div className="space-y-4 p-6 sm:p-8 lg:col-span-7">
+                  <h4 className="font-mono text-xs font-semibold text-ink-dark uppercase">
+                    Starter Prompts
+                  </h4>
+
+                  {activePlaybook.starterPrompts.length === 0 ? (
+                    <p className="text-sm text-ink-dark-muted">
+                      Starter prompt templates are being curated for this department.
+                    </p>
+                  ) : (
+                    <div className="space-y-4">
+                      {activePlaybook.starterPrompts.map((item, idx) => {
+                        const promptKey = `${activePlaybook.slug}-${idx}`;
+                        const isCopied = copiedPromptKey === promptKey;
+                        const promptTool = item.toolId ? toolById.get(item.toolId) : undefined;
+
+                        return (
+                          <div
+                            key={promptKey}
+                            className="rounded-[12px] border border-ink-dark/12 bg-day-50 p-4"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm font-bold text-night-950">
+                                  {item.title}
+                                </p>
+                                {promptTool && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      lastTriggerRef.current = e.currentTarget;
+                                      setSelectedTool(promptTool);
+                                    }}
+                                    className="cursor-pointer rounded-full border border-cobalt-500/25 bg-cobalt-500/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-cobalt-700 hover:bg-cobalt-500 hover:text-ink-light"
+                                  >
+                                    {promptTool.name}
+                                  </button>
+                                )}
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => handleCopyPrompt(promptKey, item.prompt)}
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-ink-dark/16 bg-day-white px-3 py-1 font-mono text-[11px] font-semibold text-ink-dark transition-colors hover:border-night-950 hover:bg-night-950 hover:text-ink-light"
+                              >
+                                {isCopied ? (
+                                  <>
+                                    <Check size={12} weight="bold" className="text-ok-dark" />
+                                    <span>Copied</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy size={12} weight="bold" />
+                                    <span>Copy prompt</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+
+                            <pre className="mt-3 overflow-x-auto whitespace-pre-wrap rounded-[8px] border border-ink-dark/10 bg-day-white p-3.5 font-mono text-xs leading-relaxed text-ink-dark">
+                              {item.prompt}
+                            </pre>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-6 sm:p-8 lg:col-span-5">
+                  <h4 className="inline-flex items-center gap-2 font-mono text-xs font-semibold text-ink-dark uppercase">
+                    <ShieldCheck size={16} weight="bold" className="text-ok-dark" />
+                    Ethical Verification Checklist
+                  </h4>
+                  <p className="mt-2 text-xs leading-relaxed text-ink-dark-muted">
+                    Complete every verification step below before citing or submitting AI-assisted
+                    academic work.
+                  </p>
+
+                  {activePlaybook.verificationChecklist.length === 0 ? (
+                    <p className="mt-4 text-sm text-ink-dark-muted">
+                      Verify primary sources and disclose AI assistance per university policy.
+                    </p>
+                  ) : (
+                    <ul className="mt-4 space-y-3">
+                      {activePlaybook.verificationChecklist.map((checkItem, idx) => (
+                        <li
+                          key={idx}
+                          className="flex items-start gap-3 rounded-[10px] border border-ink-dark/10 bg-day-50 p-3.5 text-xs leading-relaxed text-ink-dark"
+                        >
+                          <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ok-dark/12 font-mono text-[10px] font-bold text-ok-dark">
+                            {idx + 1}
+                          </span>
+                          <span>{checkItem}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
       )}
 
       {/* Tool Detail Modal */}

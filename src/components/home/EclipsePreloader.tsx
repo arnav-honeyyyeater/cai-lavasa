@@ -481,8 +481,8 @@ export function EclipsePreloader({ onComplete }: EclipsePreloaderProps) {
       .to(state, { flare: 0, duration: 0.72, ease: "power2.out" }, S)
       .to(state, { total: 1, duration: 1.25, ease: "expo.out" }, Math.max(0.55, S - 0.06))
       .call(() => setIntroPhase("ui"), [], S + 0.05)
-      .call(() => setIntroPhase("handoff"), [], S + 1.4)
-      .to(canvas, { opacity: 0, duration: 1.0, ease: "power2.inOut" }, S + 1.4)
+      .call(() => setIntroPhase("handoff"), [], S + 1.25)
+      .to(canvas, { opacity: 0, duration: 0.85, ease: "power2.inOut" }, S + 1.4)
       .call(
         () => {
           gsap.ticker.remove(render);
@@ -490,7 +490,7 @@ export function EclipsePreloader({ onComplete }: EclipsePreloaderProps) {
           onComplete();
         },
         [],
-        S + 2.45
+        S + 2.28
       );
 
     let started = false;

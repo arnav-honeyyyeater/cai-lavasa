@@ -18,6 +18,8 @@ export const SITE_INFO = {
 
 export const NAV_ITEMS = [
   { href: "/#committees", label: "Committees" },
+  { href: "/projects", label: "Projects" },
+  { href: "/events", label: "Events" },
   { href: "/#events", label: "Gallery" },
   { href: "/tools", label: "AI Tools" },
   { href: "/#news", label: "News" },

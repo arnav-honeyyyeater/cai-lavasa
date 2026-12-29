@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import Lenis from "lenis";
-import Snap from "lenis/snap";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { applyDeviceProfileToDocument } from "@/lib/device-profile";
@@ -11,7 +10,6 @@ import { normalizeWheelDeltaY, rubberband } from "@/lib/rubberband";
 import {
   getLenis,
   isScrollLocked,
-  refreshSnapPoints,
   runScrollInterceptors,
   setSmoothScrollInstances,
 } from "@/lib/smooth-scroll";
@@ -53,15 +51,7 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
       virtualScroll: (data) => runScrollInterceptors(data),
     });
 
-    const snap = new Snap(lenis, {
-      type: "proximity",
-      distanceThreshold: "10%",
-      debounce: 240,
-      duration: 0.65,
-      easing: (t) => 1 - Math.pow(1 - t, 4),
-    });
-
-    setSmoothScrollInstances(lenis, snap);
+    setSmoothScrollInstances(lenis);
 
     let pullAcc = 0;
     let currentY = 0;
@@ -91,9 +81,6 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
       bounceTween = null;
       pullAcc = 0;
       applyY(0);
-      if (!isScrollLocked()) {
-        snap.start();
-      }
     };
 
     const scheduleSpringBack = (delayMs = 85) => {
@@ -104,7 +91,6 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
         if (Math.abs(currentY) < 0.25) {
           pullAcc = 0;
           applyY(0);
-          if (!isScrollLocked()) snap.start();
           return;
         }
         const proxy = { y: currentY };
@@ -117,7 +103,6 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
             bounceTween = null;
             pullAcc = 0;
             applyY(0);
-            if (!isScrollLocked()) snap.start();
           },
         });
       }, delayMs);
@@ -142,7 +127,6 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
       if (atTop || atBottom) {
         bounceTween?.kill();
         bounceTween = null;
-        snap.stop();
         pullAcc = Math.max(-1200, Math.min(1200, pullAcc + -dy * 0.85));
         applyY(rubberband(pullAcc, maxDimension(), 0.55));
         scheduleSpringBack(85);
@@ -184,8 +168,6 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
     };
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
-
-    ScrollTrigger.addEventListener("refresh", refreshSnapPoints);
 
     const onScrollTop = () => {
       cancelBounceImmediate();
@@ -239,10 +221,8 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
       window.removeEventListener("resize", syncDeviceTier);
       window.removeEventListener("orientationchange", onOrientationChange);
       document.removeEventListener("visibilitychange", onVisibility);
-      ScrollTrigger.removeEventListener("refresh", refreshSnapPoints);
       gsap.ticker.remove(tick);
-      setSmoothScrollInstances(null, null);
-      snap.destroy();
+      setSmoothScrollInstances(null);
       lenis.destroy();
     };
   }, [isAdmin]);
@@ -256,7 +236,6 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
     const id = window.requestAnimationFrame(() => {
       getLenis()?.resize();
       ScrollTrigger.refresh();
-      refreshSnapPoints();
     });
     return () => window.cancelAnimationFrame(id);
   }, [pathname, isAdmin]);

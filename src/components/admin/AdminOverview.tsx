@@ -3,9 +3,12 @@
 import {
   ArrowRight,
   ArrowsClockwise,
+  BookOpenText,
+  CalendarBlank,
   CalendarCheck,
   ClipboardText,
   EnvelopeSimple,
+  Flask,
   Images,
   Newspaper,
   UserPlus,
@@ -184,7 +187,96 @@ export function AdminOverview({
                 <ArrowRight size={12} weight="bold" />
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate("projects")}
+              className="group flex cursor-pointer flex-col justify-between border border-ink-light/12 bg-night-900 p-5 text-left transition-colors hover:border-gold-500/70"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] tracking-[0.14em] text-gold-400 uppercase">
+                  Student Builds
+                </span>
+                <Flask size={16} weight="bold" className="text-ink-light-muted" />
+              </div>
+              <div className="mt-4">
+                <p className="font-display text-3xl font-bold text-ink-light">
+                  {summary.ops.publishedProjectsCount ?? 0}
+                  <span className="text-base font-medium text-ink-light-muted">
+                    {" "}
+                    / {summary.ops.totalProjectsCount ?? 0}
+                  </span>
+                </p>
+                <p className="mt-1 text-xs text-ink-light-muted">
+                  Published prototypes on /projects
+                </p>
+              </div>
+              <span className="mt-4 inline-flex items-center gap-1 font-mono text-[10px] text-gold-400 uppercase group-hover:underline">
+                Manage Projects
+                <ArrowRight size={12} weight="bold" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate("events")}
+              className="group flex cursor-pointer flex-col justify-between border border-ink-light/12 bg-night-900 p-5 text-left transition-colors hover:border-gold-500/70"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] tracking-[0.14em] text-gold-400 uppercase">
+                  Events &amp; RSVPs
+                </span>
+                <CalendarBlank size={16} weight="bold" className="text-ink-light-muted" />
+              </div>
+              <div className="mt-4">
+                <p className="font-display text-3xl font-bold text-ink-light">
+                  {summary.ops.publishedEventsCount ?? 0}
+                  <span className="text-base font-medium text-ink-light-muted">
+                    {" "}
+                    live
+                  </span>
+                </p>
+                <p className="mt-1 text-xs text-ink-light-muted">
+                  {summary.ops.confirmedRsvpsCount ?? 0} confirmed student RSVP(s)
+                </p>
+              </div>
+              <span className="mt-4 inline-flex items-center gap-1 font-mono text-[10px] text-gold-400 uppercase group-hover:underline">
+                Manage Events
+                <ArrowRight size={12} weight="bold" />
+              </span>
+            </button>
           </>
+        )}
+
+        {summary.playbooks && (
+          <button
+            type="button"
+            onClick={() => onNavigate("playbooks")}
+            className="group flex cursor-pointer flex-col justify-between border border-ink-light/12 bg-night-900 p-5 text-left transition-colors hover:border-gold-500/70"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[10px] tracking-[0.14em] text-gold-400 uppercase">
+                AI Playbooks
+              </span>
+              <BookOpenText size={16} weight="bold" className="text-ink-light-muted" />
+            </div>
+            <div className="mt-4">
+              <p className="font-display text-3xl font-bold text-ink-light">
+                {summary.playbooks.publishedCount}
+                <span className="text-base font-medium text-ink-light-muted">
+                  {" "}
+                  / {summary.playbooks.totalCount}
+                </span>
+              </p>
+              <p className="mt-1 text-xs text-ink-light-muted">
+                Departmental workflows on /tools
+              </p>
+            </div>
+            <span className="mt-4 inline-flex items-center gap-1 font-mono text-[10px] text-gold-400 uppercase group-hover:underline">
+              Manage Playbooks
+              <ArrowRight size={12} weight="bold" />
+            </span>
+          </button>
         )}
 
         {summary.editorial && (

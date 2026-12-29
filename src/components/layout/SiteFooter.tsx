@@ -69,8 +69,18 @@ export function SiteFooter({ onReplayEclipse }: { onReplayEclipse?: () => void }
                 </Link>
               </li>
               <li>
+                <Link href="/projects" className="hover:text-gold-400">
+                  Student Builds &amp; Projects
+                </Link>
+              </li>
+              <li>
+                <Link href="/events" className="hover:text-gold-400">
+                  Workshops &amp; Events
+                </Link>
+              </li>
+              <li>
                 <Link href="/news" className="hover:text-gold-400">
-                  News & Dispatches
+                  News &amp; Dispatches
                 </Link>
               </li>
               <li>

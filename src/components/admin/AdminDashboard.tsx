@@ -7,8 +7,11 @@ import {
   SquaresFour,
   ClipboardText,
   UserPlus,
+  Flask,
+  CalendarBlank,
   Newspaper,
   EnvelopeSimple,
+  BookOpenText,
   UsersThree,
   Images,
   ShieldCheck,
@@ -29,8 +32,11 @@ import {
 import { AdminOverview } from "./AdminOverview";
 import { AttendancePanel } from "./AttendancePanel";
 import { RegistrationsPanel } from "./RegistrationsPanel";
+import { ProjectsPanel } from "./ProjectsPanel";
+import { EventsPanel } from "./EventsPanel";
 import { NewsPanel } from "./NewsPanel";
 import { NewsletterPanel } from "./NewsletterPanel";
+import { PlaybooksPanel } from "./PlaybooksPanel";
 import { TeamPanel } from "./TeamPanel";
 import { PhotosPanel } from "./PhotosPanel";
 import { SecurityPanel } from "./SecurityPanel";
@@ -77,6 +83,20 @@ export function AdminDashboard({
           description: "Publish intake, schedule physical interviews, and manage applicants.",
           group: "Operations",
           icon: <UserPlus size={16} weight="bold" />,
+        },
+        {
+          id: "projects",
+          label: "Projects",
+          description: "Manage student builds, problem statements, and research prototypes.",
+          group: "Operations",
+          icon: <Flask size={16} weight="bold" />,
+        },
+        {
+          id: "events",
+          label: "Events & RSVPs",
+          description: "Schedule workshops, track student RSVPs, and publish recaps.",
+          group: "Operations",
+          icon: <CalendarBlank size={16} weight="bold" />,
         }
       );
     }
@@ -97,6 +117,19 @@ export function AdminDashboard({
           icon: <EnvelopeSimple size={16} weight="bold" />,
         }
       );
+    }
+    if (
+      user.role === "root" ||
+      user.role === "documentation" ||
+      user.role === "newsletter"
+    ) {
+      items.push({
+        id: "playbooks",
+        label: "AI Playbooks",
+        description: "Curate departmental AI tool workflows, starter prompts, and checklists.",
+        group: "Editorial",
+        icon: <BookOpenText size={16} weight="bold" />,
+      });
     }
     if (user.role === "root") {
       items.push(
@@ -491,11 +524,20 @@ export function AdminDashboard({
               onDataChange={refreshSummary}
             />
           )}
+          {activeTab === "projects" && (
+            <ProjectsPanel flash={flash} onDataChange={refreshSummary} />
+          )}
+          {activeTab === "events" && (
+            <EventsPanel flash={flash} onDataChange={refreshSummary} />
+          )}
           {activeTab === "news" && (
             <NewsPanel flash={flash} onDataChange={refreshSummary} />
           )}
           {activeTab === "newsletter" && (
             <NewsletterPanel flash={flash} onDataChange={refreshSummary} />
+          )}
+          {activeTab === "playbooks" && (
+            <PlaybooksPanel flash={flash} onDataChange={refreshSummary} />
           )}
           {activeTab === "team" && (
             <TeamPanel flash={flash} onDataChange={refreshSummary} />

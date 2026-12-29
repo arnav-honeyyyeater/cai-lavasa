@@ -1,14 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useReducedMotion } from "motion/react";
-import { gsap } from "gsap";
-import { ArrowUpRight, X } from "@phosphor-icons/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowUpRight,
+  Cpu,
+  FolderOpen,
+  Sparkle,
+  UsersThree,
+  X,
+} from "@phosphor-icons/react";
 import { Button } from "@/components/ui/Button";
 import { MemberPortrait } from "@/components/ui/MemberPortrait";
 import { acquireScrollLock } from "@/lib/smooth-scroll";
-
-const emptySubscribe = () => () => {};
+import {
+  getCommitteeHubMeta,
+  getCuratedToolsForCommittee,
+} from "@/lib/committee-hubs";
+import type { PublicProjectItem } from "@/lib/public-data";
 
 export interface TeamCardMember {
   id: string;
@@ -34,6 +43,7 @@ export interface CommitteeFilterOption {
 interface CadillacTeamGridProps {
   members: TeamCardMember[];
   committees?: CommitteeFilterOption[];
+  projects?: PublicProjectItem[];
   showFilters?: boolean;
   initialFilter?: string;
 }
@@ -88,14 +98,14 @@ function getMemberBadge(member: TeamCardMember): string {
 }
 
 /**
- * 1:1 Cadillac Formula 1 Team (cadillacf1team.com Image 3) Editorial Card Grid:
+ * 1:1 Cadillac Formula 1 Team Editorial Card Grid + Rich Committee Hub:
  * - Daylight architectural backdrop, sharp 0px corners, aligned baselines
- * - Top-right CHRIST Gold accent bar, bottom night-navy scrim, exact Cadillac 48x48 diagonal arrow
- * - Renders real photos when present, deterministic constellation monograms otherwise
+ * - Active committee tabs render Mandate, Assigned Members, Active Builds, and Curated Tools
  */
 export function CadillacTeamGrid({
   members,
   committees = [],
+  projects = [],
   showFilters = false,
   initialFilter = "All",
 }: CadillacTeamGridProps) {
@@ -121,12 +131,6 @@ export function CadillacTeamGrid({
   );
   const [selectedMember, setSelectedMember] = useState<TeamCardMember | null>(null);
 
-  const reduced = useReducedMotion();
-  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
-  const isReduced = mounted && Boolean(reduced);
-
-  const gridRef = useRef<HTMLDivElement | null>(null);
-  const hasAnimatedRef = useRef(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -173,37 +177,25 @@ export function CadillacTeamGrid({
     [committees, activeFilter]
   );
 
-  // Photos rise smoothly from downwards into the arranged grid form
-  useEffect(() => {
-    if (!showFilters || isReduced) return;
-    const grid = gridRef.current;
-    if (!grid) return;
+  const activeHubMeta = useMemo(
+    () => (activeCommittee ? getCommitteeHubMeta(activeCommittee.code) : null),
+    [activeCommittee]
+  );
 
-    const cards = grid.querySelectorAll<HTMLElement>("[data-team-card]");
-    if (cards.length === 0) return;
-
-    const delay = hasAnimatedRef.current ? 0.04 : 0.32;
-    hasAnimatedRef.current = true;
-
-    const tween = gsap.fromTo(
-      cards,
-      { y: 76, opacity: 0, scale: 0.96 },
-      {
-        y: 0,
-        opacity: 1,
-        scale: 1,
-        duration: 0.72,
-        delay,
-        stagger: 0.055,
-        ease: "power3.out",
-        clearProps: "transform,opacity",
-      }
+  const activeBuilds = useMemo(() => {
+    if (!activeCommittee) return [];
+    const targetCode = activeCommittee.code.toUpperCase();
+    return projects.filter(
+      (p) =>
+        p.committeeId === activeCommittee.id ||
+        p.committeeCode?.toUpperCase() === targetCode
     );
+  }, [activeCommittee, projects]);
 
-    return () => {
-      tween.kill();
-    };
-  }, [activeFilter, showFilters, isReduced]);
+  const curatedTools = useMemo(
+    () => (activeCommittee ? getCuratedToolsForCommittee(activeCommittee.code) : []),
+    [activeCommittee]
+  );
 
   return (
     <div>
@@ -230,27 +222,221 @@ export function CadillacTeamGrid({
         </div>
       )}
 
+      {/* COMMITTEE HUB PANEL when a specific committee tab is active */}
+      {activeCommittee && (
+        <section
+          aria-label={`CAI ${activeCommittee.code} Committee Hub`}
+          className="mb-10 overflow-hidden rounded-[2px] border border-ink-dark/14 bg-day-white"
+        >
+          {/* Mandate Banner */}
+          <div className="border-b border-ink-dark/12 bg-night-950 p-6 text-ink-light sm:p-8">
+            <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
+              <div className="max-w-3xl">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="font-mono text-xs font-semibold tracking-[0.08em] text-gold-400">
+                    CAI | {activeCommittee.code}
+                  </span>
+                  {activeHubMeta?.activityTags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded-[2px] border border-ink-light/20 bg-night-900 px-2.5 py-0.5 font-mono text-[11px] text-ink-light/90"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+
+                <h2 className="mt-2.5 text-2xl font-bold tracking-tight text-ink-light sm:text-3xl">
+                  {activeCommittee.name}
+                  {activeCommittee.subtitle.toLowerCase() !==
+                    activeCommittee.name.toLowerCase() && (
+                    <span className="ml-2 text-base font-medium text-ink-light-muted">
+                      ({activeCommittee.subtitle})
+                    </span>
+                  )}
+                </h2>
+
+                <p className="mt-3 text-sm leading-relaxed text-ink-light-muted sm:text-base">
+                  {activeCommittee.description}
+                </p>
+
+                {activeHubMeta?.focusSummary && (
+                  <p className="mt-2 font-mono text-xs text-gold-400/90">
+                    Mandate focus: {activeHubMeta.focusSummary}
+                  </p>
+                )}
+              </div>
+
+              <div className="shrink-0">
+                <Button href="/register" variant="primary" tone="night">
+                  Join {activeCommittee.code}
+                  <ArrowUpRight size={14} weight="bold" />
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Hub Pillars: Assigned Members, Active Builds & Curated Tools */}
+          <div className="grid grid-cols-1 divide-y divide-ink-dark/12 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+            {/* Assigned Members Summary */}
+            <div className="p-6 lg:col-span-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="inline-flex items-center gap-2 font-mono text-xs font-semibold text-ink-dark uppercase">
+                  <UsersThree size={15} weight="bold" className="text-cobalt-700" />
+                  Assigned Members
+                </h3>
+                <span className="font-mono text-xs font-semibold text-gold-700">
+                  {visible.length}
+                </span>
+              </div>
+
+              {visible.length === 0 ? (
+                <div className="mt-4 space-y-3">
+                  <p className="text-xs leading-relaxed text-ink-dark-muted">
+                    Student member assignments for CAI | {activeCommittee.code} are open for the
+                    current intake cycle.
+                  </p>
+                  <Link
+                    href="/register"
+                    className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-cobalt-700 hover:underline"
+                  >
+                    Apply during membership intake
+                    <ArrowUpRight size={12} weight="bold" />
+                  </Link>
+                </div>
+              ) : (
+                <ul className="mt-4 space-y-2">
+                  {visible.slice(0, 5).map((member) => (
+                    <li
+                      key={member.id}
+                      className="flex items-center justify-between gap-2 border-b border-ink-dark/8 pb-1.5 text-xs last:border-b-0"
+                    >
+                      <span className="font-semibold text-ink-dark">{member.fullName}</span>
+                      <span className="truncate font-mono text-[11px] text-ink-dark-muted">
+                        {member.roleTitle}
+                      </span>
+                    </li>
+                  ))}
+                  {visible.length > 5 && (
+                    <li className="font-mono text-[11px] text-ink-dark-muted">
+                      +{visible.length - 5} more below
+                    </li>
+                  )}
+                </ul>
+              )}
+            </div>
+
+            {/* Active Builds */}
+            <div className="p-6 lg:col-span-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="inline-flex items-center gap-2 font-mono text-xs font-semibold text-ink-dark uppercase">
+                  <FolderOpen size={15} weight="bold" className="text-cobalt-700" />
+                  Active Builds
+                </h3>
+                <Link
+                  href={`/projects?committee=${encodeURIComponent(activeCommittee.code)}`}
+                  className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-cobalt-700 hover:underline"
+                >
+                  All builds
+                  <ArrowUpRight size={11} weight="bold" />
+                </Link>
+              </div>
+
+              {activeBuilds.length === 0 ? (
+                <div className="mt-4 space-y-3">
+                  <p className="text-xs leading-relaxed text-ink-dark-muted">
+                    No published builds are tagged to {activeCommittee.code} yet. Explore
+                    cross-committee prototypes in the student showcase.
+                  </p>
+                  <Link
+                    href="/projects"
+                    className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-cobalt-700 hover:underline"
+                  >
+                    Browse student builds
+                    <ArrowUpRight size={12} weight="bold" />
+                  </Link>
+                </div>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  {activeBuilds.slice(0, 3).map((project) => (
+                    <Link
+                      key={project.id}
+                      href={`/projects#${project.slug}`}
+                      className="block rounded-[2px] border border-ink-dark/12 bg-day-50 p-3 transition-colors hover:border-night-950/40"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-ink-dark">{project.title}</span>
+                        <span className="shrink-0 font-mono text-[10px] font-semibold text-gold-700 uppercase">
+                          {project.status}
+                        </span>
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-ink-dark-muted">
+                        {project.summary}
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Curated Tools */}
+            <div className="p-6 lg:col-span-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="inline-flex items-center gap-2 font-mono text-xs font-semibold text-ink-dark uppercase">
+                  <Cpu size={15} weight="bold" className="text-cobalt-700" />
+                  Curated Tools
+                </h3>
+                <Link
+                  href="/tools"
+                  className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-cobalt-700 hover:underline"
+                >
+                  AI Atlas
+                  <ArrowUpRight size={11} weight="bold" />
+                </Link>
+              </div>
+
+              {curatedTools.length === 0 ? (
+                <p className="mt-4 text-xs text-ink-dark-muted">
+                  Explore the full CAI AI Atlas for curated research and build utilities.
+                </p>
+              ) : (
+                <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+                  {curatedTools.map((tool) => (
+                    <Link
+                      key={tool.id}
+                      href={`/tools?tool=${encodeURIComponent(tool.id)}`}
+                      className="flex items-center justify-between gap-2 rounded-[2px] border border-ink-dark/12 bg-day-50 px-3 py-2 text-left transition-colors hover:border-night-950/40"
+                    >
+                      <div className="min-w-0">
+                        <p className="flex items-center gap-1.5 truncate text-xs font-bold text-ink-dark">
+                          <Sparkle size={11} weight="fill" className="shrink-0 text-gold-700" />
+                          {tool.name}
+                        </p>
+                        <p className="truncate font-mono text-[10px] text-ink-dark-muted">
+                          {tool.purpose}
+                        </p>
+                      </div>
+                      <ArrowUpRight size={13} weight="bold" className="shrink-0 text-cobalt-700" />
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
       {visible.length === 0 ? (
         activeCommittee ? (
           <div className="rounded-[2px] border border-ink-dark/12 bg-day-white p-8 sm:p-10">
-            <p className="font-mono text-xs font-semibold tracking-[0.08em] text-gold-700">
-              CAI | {activeCommittee.code}
+            <p className="font-mono text-xs font-semibold text-ink-dark">
+              Open chapter intake for CAI | {activeCommittee.code}
             </p>
-            <h2 className="mt-2 text-2xl font-bold tracking-tight text-ink-dark">
-              {activeCommittee.name}
-              {activeCommittee.subtitle.toLowerCase() !== activeCommittee.name.toLowerCase() && (
-                <span className="ml-2 text-base font-medium text-ink-dark-muted">
-                  ({activeCommittee.subtitle})
-                </span>
-              )}
-            </h2>
-            <p className="mt-3 max-w-[62ch] text-sm leading-relaxed text-ink-dark-muted">
-              {activeCommittee.description}
-            </p>
-            <p className="mt-4 font-mono text-xs text-ink-dark-muted">
+            <p className="mt-2 max-w-[60ch] text-sm leading-relaxed text-ink-dark-muted">
               Student member assignments for this committee are open for the current intake cycle.
+              Apply online to join the upcoming screening round at Block 4 Innovation Centre.
             </p>
-            <div className="mt-6">
+            <div className="mt-5">
               <Button href="/register" variant="primary" tone="day">
                 Apply to join this committee
                 <ArrowUpRight size={14} weight="bold" />
@@ -263,7 +449,7 @@ export function CadillacTeamGrid({
           </div>
         )
       ) : (
-        <div ref={gridRef} className="grid grid-cols-2 gap-3.5 sm:gap-6 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3.5 sm:gap-6 lg:grid-cols-4">
           {visible.map((member) => (
             <div key={member.id} data-team-card="">
               <button

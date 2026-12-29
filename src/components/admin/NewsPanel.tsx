@@ -15,6 +15,7 @@ interface NewsRow {
   id: string;
   title: string;
   summary: string;
+  bodyMarkdown: string | null;
   category: string;
   sourceLabel: string;
   sourceType?: string;
@@ -42,6 +43,7 @@ export function NewsPanel({
   const [items, setItems] = useState<NewsRow[]>([]);
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
+  const [bodyMarkdown, setBodyMarkdown] = useState("");
   const [category, setCategory] = useState("Campus");
   const [sourceLabel, setSourceLabel] = useState("CAI Lavasa");
   const [externalUrl, setExternalUrl] = useState("");
@@ -52,10 +54,18 @@ export function NewsPanel({
   const [editDraft, setEditDraft] = useState<{
     title: string;
     summary: string;
+    bodyMarkdown: string;
     category: string;
     sourceLabel: string;
     externalUrl: string;
-  }>({ title: "", summary: "", category: "", sourceLabel: "", externalUrl: "" });
+  }>({
+    title: "",
+    summary: "",
+    bodyMarkdown: "",
+    category: "",
+    sourceLabel: "",
+    externalUrl: "",
+  });
 
   const load = useCallback(async () => {
     const [newsRes, igRes] = await Promise.all([
@@ -105,6 +115,7 @@ export function NewsPanel({
       body: JSON.stringify({
         title,
         summary,
+        bodyMarkdown: bodyMarkdown.trim() || null,
         category,
         sourceLabel,
         externalUrl: externalUrl || null,
@@ -115,6 +126,7 @@ export function NewsPanel({
     if (!res.ok) return flash("err", data.error || "Failed to publish news.");
     setTitle("");
     setSummary("");
+    setBodyMarkdown("");
     setExternalUrl("");
     await load();
     onDataChange();
@@ -126,6 +138,7 @@ export function NewsPanel({
     setEditDraft({
       title: row.title,
       summary: row.summary,
+      bodyMarkdown: row.bodyMarkdown ?? "",
       category: row.category,
       sourceLabel: row.sourceLabel,
       externalUrl: row.externalUrl ?? "",
@@ -139,6 +152,7 @@ export function NewsPanel({
       body: JSON.stringify({
         title: editDraft.title,
         summary: editDraft.summary,
+        bodyMarkdown: editDraft.bodyMarkdown.trim() || null,
         category: editDraft.category,
         sourceLabel: editDraft.sourceLabel,
         externalUrl: editDraft.externalUrl || null,
@@ -246,6 +260,18 @@ export function NewsPanel({
               className="mt-1.5 w-full border border-ink-light/20 bg-night-800 p-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
             />
           </div>
+          <div>
+            <label className="block font-mono text-[10px] tracking-[0.12em] text-ink-light-muted uppercase">
+              Full Story (Markdown, optional)
+            </label>
+            <textarea
+              rows={5}
+              value={bodyMarkdown}
+              onChange={(e) => setBodyMarkdown(e.target.value)}
+              placeholder="Write paragraphs separated by blank lines for the on-site Dispatch Reader Drawer..."
+              className="mt-1.5 w-full border border-ink-light/20 bg-night-800 p-3 text-sm text-ink-light focus:border-gold-500 focus:outline-none"
+            />
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block font-mono text-[10px] tracking-[0.12em] text-ink-light-muted uppercase">
@@ -311,6 +337,20 @@ export function NewsPanel({
                   }
                   className="w-full border border-ink-light/20 bg-night-800 p-2.5 text-xs text-ink-light focus:border-gold-500 focus:outline-none"
                 />
+                <div>
+                  <label className="mb-1 block font-mono text-[10px] tracking-[0.12em] text-ink-light-muted uppercase">
+                    Full Story (Markdown, optional)
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={editDraft.bodyMarkdown}
+                    onChange={(e) =>
+                      setEditDraft((d) => ({ ...d, bodyMarkdown: e.target.value }))
+                    }
+                    placeholder="Full on-site dispatch body for the reader drawer..."
+                    className="w-full border border-ink-light/20 bg-night-800 p-2.5 text-xs text-ink-light focus:border-gold-500 focus:outline-none"
+                  />
+                </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <input
                     value={editDraft.category}
@@ -366,6 +406,11 @@ export function NewsPanel({
                     <span className="font-mono text-[10px] tracking-[0.14em] text-gold-400 uppercase">
                       {item.category} · {item.sourceLabel}
                     </span>
+                    {item.bodyMarkdown && (
+                      <span className="border border-ink-light/15 px-2 py-0.5 font-mono text-[10px] text-ink-light-muted uppercase">
+                        Full Story
+                      </span>
+                    )}
                     {item.sourceType === "instagram" && (
                       <span className="inline-flex items-center gap-1 border border-cobalt-500/40 bg-cobalt-500/15 px-2 py-0.5 font-mono text-[10px] text-ink-light uppercase">
                         <InstagramLogo size={11} weight="bold" />

@@ -120,6 +120,7 @@ export const newsItems = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     title: text("title").notNull(),
     summary: text("summary").notNull(),
+    bodyMarkdown: text("body_markdown"),
     category: text("category").notNull().default("Campus"),
     sourceLabel: text("source_label").notNull().default("CAI Lavasa"),
     sourceType: text("source_type").notNull().default("manual"), // 'manual' | 'instagram'
@@ -184,14 +185,114 @@ export const newsletterSubscribers = pgTable(
 
 export const events = pgTable("events", {
   id: uuid("id").primaryKey().defaultRandom(),
+  slug: text("slug").unique(),
   title: text("title").notNull(),
+  eventType: text("event_type").notNull().default("workshop"),
   eventDate: date("event_date"),
+  startTime: text("start_time"),
+  endTime: text("end_time"),
   venue: text("venue"),
   summary: text("summary").notNull(),
+  committeeId: uuid("committee_id").references(() => committees.id, {
+    onDelete: "set null",
+  }),
+  rsvpEnabled: boolean("rsvp_enabled").notNull().default(false),
+  maxCapacity: integer("max_capacity"),
+  recapMarkdown: text("recap_markdown"),
+  slidesUrl: text("slides_url"),
+  coverObjectId: uuid("cover_object_id").references(() => mediaObjects.id, {
+    onDelete: "set null",
+  }),
+  staticCoverPath: text("static_cover_path"),
   published: boolean("published").notNull().default(false),
   createdBy: uuid("created_by").references(() => adminUsers.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const eventRsvps = pgTable(
+  "event_rsvps",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    fullName: text("full_name").notNull(),
+    email: text("email").notNull(),
+    registerNumber: text("register_number").notNull().default(""),
+    department: text("department").notNull().default(""),
+    status: text("status").notNull().default("confirmed"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("event_rsvps_event_email_uniq").on(t.eventId, sql`lower(${t.email})`),
+  ]
+);
+
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull().unique(),
+    title: text("title").notNull(),
+    summary: text("summary").notNull(),
+    problemStatement: text("problem_statement").notNull(),
+    committeeId: uuid("committee_id").references(() => committees.id, {
+      onDelete: "set null",
+    }),
+    builders: jsonb("builders").$type<string[]>().notNull().default([]),
+    techStack: jsonb("tech_stack").$type<string[]>().notNull().default([]),
+    status: text("status").notNull().default("active"),
+    githubUrl: text("github_url"),
+    demoUrl: text("demo_url"),
+    coverObjectId: uuid("cover_object_id").references(() => mediaObjects.id, {
+      onDelete: "set null",
+    }),
+    staticCoverPath: text("static_cover_path"),
+    featured: boolean("featured").notNull().default(false),
+    published: boolean("published").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdBy: uuid("created_by").references(() => adminUsers.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("projects_pub_idx").on(t.published, t.sortOrder),
+    index("projects_committee_idx").on(t.committeeId),
+  ]
+);
+
+export interface PlaybookStarterPrompt {
+  title: string;
+  prompt: string;
+  toolId?: string;
+}
+
+export const departmentPlaybooks = pgTable(
+  "department_playbooks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull().unique(),
+    department: text("department").notNull(),
+    title: text("title").notNull(),
+    summary: text("summary").notNull(),
+    recommendedToolIds: jsonb("recommended_tool_ids").$type<string[]>().notNull().default([]),
+    starterPrompts: jsonb("starter_prompts")
+      .$type<PlaybookStarterPrompt[]>()
+      .notNull()
+      .default([]),
+    verificationChecklist: jsonb("verification_checklist")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    published: boolean("published").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdBy: uuid("created_by").references(() => adminUsers.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("department_playbooks_pub_idx").on(t.published, t.sortOrder)]
+);
 
 export const eventPhotos = pgTable("event_photos", {
   id: uuid("id").primaryKey().defaultRandom(),

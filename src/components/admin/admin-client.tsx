@@ -7,8 +7,11 @@ export type AdminTabId =
   | "overview"
   | "attendance"
   | "registrations"
+  | "projects"
+  | "events"
   | "news"
   | "newsletter"
+  | "playbooks"
   | "team"
   | "photos"
   | "security";
@@ -48,11 +51,20 @@ export interface AdminSummaryData {
     totalRegistrations: number;
     queuedOrFailedEmails: number;
     registrationSettings: RegistrationSettingsData | null;
+    publishedProjectsCount?: number;
+    totalProjectsCount?: number;
+    publishedEventsCount?: number;
+    totalEventsCount?: number;
+    confirmedRsvpsCount?: number;
   } | null;
   editorial: {
     publishedNewsCount: number;
     publishedIssuesCount: number;
     subscriberCount: number;
+  } | null;
+  playbooks?: {
+    publishedCount: number;
+    totalCount: number;
   } | null;
   directory: {
     teamCount: number;

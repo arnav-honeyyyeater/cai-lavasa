@@ -3,12 +3,16 @@ import path from "path";
 import { describe, expect, it } from "vitest";
 
 const PUBLIC_DIRS = [
+  "src/components/ask",
+  "src/components/events",
   "src/components/home",
   "src/components/layout",
-  "src/components/team",
-  "src/components/ui",
   "src/components/news",
+  "src/components/projects",
   "src/components/register",
+  "src/components/team",
+  "src/components/tools",
+  "src/components/ui",
   "src/content",
 ];
 
@@ -19,6 +23,9 @@ const PUBLIC_APP_FILES = [
   "src/app/register/page.tsx",
   "src/app/team/page.tsx",
   "src/app/news/page.tsx",
+  "src/app/projects/page.tsx",
+  "src/app/events/page.tsx",
+  "src/app/tools/page.tsx",
   "src/app/newsletter/page.tsx",
   "src/app/newsletter/[slug]/page.tsx",
 ];
@@ -72,6 +79,8 @@ describe("Public UI design token & anti-slop guardrails", () => {
       "src/components/home/FacultySketchSection.tsx",
       "src/components/home/TeamPreviewSection.tsx",
       "src/components/home/NewsletterSection.tsx",
+      "src/components/home/ProjectsSpotlightSection.tsx",
+      "src/components/home/UpcomingSessionsBand.tsx",
     ];
     let sectionsWithEyebrow = 0;
     for (const rel of homeFiles) {

@@ -107,6 +107,7 @@ CREATE TABLE IF NOT EXISTS news_items (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   title TEXT NOT NULL,
   summary TEXT NOT NULL,
+  body_markdown TEXT,
   category TEXT NOT NULL DEFAULT 'Campus',
   source_label TEXT NOT NULL DEFAULT 'CAI Lavasa',
   source_type TEXT NOT NULL DEFAULT 'manual',
@@ -121,6 +122,7 @@ CREATE TABLE IF NOT EXISTS news_items (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE news_items ADD COLUMN IF NOT EXISTS body_markdown TEXT;
 ALTER TABLE news_items ADD COLUMN IF NOT EXISTS source_type TEXT NOT NULL DEFAULT 'manual';
 ALTER TABLE news_items ADD COLUMN IF NOT EXISTS instagram_post_id TEXT;
 ALTER TABLE news_items ADD COLUMN IF NOT EXISTS static_cover_path TEXT;
@@ -162,14 +164,92 @@ CREATE UNIQUE INDEX IF NOT EXISTS newsletter_subscribers_email_lower ON newslett
 
 CREATE TABLE IF NOT EXISTS events (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT UNIQUE,
   title TEXT NOT NULL,
+  event_type TEXT NOT NULL DEFAULT 'workshop',
   event_date DATE,
+  start_time TEXT,
+  end_time TEXT,
   venue TEXT,
   summary TEXT NOT NULL,
+  committee_id UUID REFERENCES committees(id) ON DELETE SET NULL,
+  rsvp_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  max_capacity INTEGER,
+  recap_markdown TEXT,
+  slides_url TEXT,
+  cover_object_id UUID REFERENCES media_objects(id) ON DELETE SET NULL,
+  static_cover_path TEXT,
   published BOOLEAN NOT NULL DEFAULT FALSE,
   created_by UUID REFERENCES admin_users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE events ADD COLUMN IF NOT EXISTS slug TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS event_type TEXT NOT NULL DEFAULT 'workshop';
+ALTER TABLE events ADD COLUMN IF NOT EXISTS start_time TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS end_time TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS committee_id UUID REFERENCES committees(id) ON DELETE SET NULL;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS rsvp_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS max_capacity INTEGER;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS recap_markdown TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS slides_url TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS cover_object_id UUID REFERENCES media_objects(id) ON DELETE SET NULL;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS static_cover_path TEXT;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+CREATE UNIQUE INDEX IF NOT EXISTS events_slug_unique ON events (slug);
+
+CREATE TABLE IF NOT EXISTS event_rsvps (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  event_id UUID NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  register_number TEXT NOT NULL DEFAULT '',
+  department TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'confirmed',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+CREATE UNIQUE INDEX IF NOT EXISTS event_rsvps_event_email_uniq ON event_rsvps (event_id, LOWER(email));
+
+CREATE TABLE IF NOT EXISTS projects (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  problem_statement TEXT NOT NULL,
+  committee_id UUID REFERENCES committees(id) ON DELETE SET NULL,
+  builders JSONB NOT NULL DEFAULT '[]'::jsonb,
+  tech_stack JSONB NOT NULL DEFAULT '[]'::jsonb,
+  status TEXT NOT NULL DEFAULT 'active',
+  github_url TEXT,
+  demo_url TEXT,
+  cover_object_id UUID REFERENCES media_objects(id) ON DELETE SET NULL,
+  static_cover_path TEXT,
+  featured BOOLEAN NOT NULL DEFAULT FALSE,
+  published BOOLEAN NOT NULL DEFAULT TRUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_by UUID REFERENCES admin_users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS projects_pub_idx ON projects (published, sort_order);
+CREATE INDEX IF NOT EXISTS projects_committee_idx ON projects (committee_id);
+
+CREATE TABLE IF NOT EXISTS department_playbooks (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT NOT NULL UNIQUE,
+  department TEXT NOT NULL,
+  title TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  recommended_tool_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+  starter_prompts JSONB NOT NULL DEFAULT '[]'::jsonb,
+  verification_checklist JSONB NOT NULL DEFAULT '[]'::jsonb,
+  published BOOLEAN NOT NULL DEFAULT TRUE,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_by UUID REFERENCES admin_users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS department_playbooks_pub_idx ON department_playbooks (published, sort_order);
 
 CREATE TABLE IF NOT EXISTS event_photos (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

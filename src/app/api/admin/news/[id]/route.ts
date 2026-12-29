@@ -14,6 +14,7 @@ import {
 const patchSchema = z.object({
   title: z.string().trim().min(4).max(160).optional(),
   summary: z.string().trim().min(10).max(500).optional(),
+  bodyMarkdown: z.string().trim().max(25000).optional().nullable(),
   category: z.string().trim().min(2).max(40).optional(),
   sourceLabel: z.string().trim().min(2).max(60).optional(),
   externalUrl: z.string().trim().max(400).optional().nullable(),
@@ -41,6 +42,9 @@ export async function PATCH(
   const patch: Record<string, unknown> = { updatedAt: new Date() };
   if (parsed.data.title !== undefined) patch.title = parsed.data.title;
   if (parsed.data.summary !== undefined) patch.summary = parsed.data.summary;
+  if (parsed.data.bodyMarkdown !== undefined) {
+    patch.bodyMarkdown = parsed.data.bodyMarkdown?.trim() || null;
+  }
   if (parsed.data.category !== undefined) patch.category = parsed.data.category;
   if (parsed.data.sourceLabel !== undefined) patch.sourceLabel = parsed.data.sourceLabel;
   if (parsed.data.externalUrl !== undefined) {

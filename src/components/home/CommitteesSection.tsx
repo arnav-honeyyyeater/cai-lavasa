@@ -8,7 +8,9 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ArrowUpRight } from "@phosphor-icons/react";
 import { KineticText } from "@/components/motion/KineticText";
 import { Button } from "@/components/ui/Button";
-import { registerSnapProvider } from "@/lib/smooth-scroll";
+import { extractInitials } from "@/components/ui/constellation";
+import { getCommitteeHubMeta } from "@/lib/committee-hubs";
+import type { CommitteeAvatarPreview } from "@/lib/public-data";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -20,6 +22,9 @@ export interface PublicCommittee {
   description: string;
   sortOrder: number;
   memberCount: number;
+  activeProjectCount?: number;
+  memberAvatars?: CommitteeAvatarPreview[];
+  activityTags?: string[];
 }
 
 const CELL_LAYOUT_BY_CODE: Record<
@@ -63,19 +68,11 @@ interface CommitteeCardProps {
   index: number;
   isLast: boolean;
   isReduced: boolean;
-  onRegisterFlip: (index: number, el: HTMLDivElement | null) => void;
 }
 
-function CommitteeCard({
-  committee,
-  index,
-  isLast,
-  isReduced,
-  onRegisterFlip,
-}: CommitteeCardProps) {
+function CommitteeCard({ committee, index, isLast, isReduced }: CommitteeCardProps) {
   const outerRef = useRef<HTMLDivElement | null>(null);
   const tiltRef = useRef<HTMLDivElement | null>(null);
-  const flipRef = useRef<HTMLDivElement | null>(null);
   const pressureGlowRef = useRef<HTMLDivElement | null>(null);
 
   const layout = CELL_LAYOUT_BY_CODE[committee.code] ?? {
@@ -86,48 +83,56 @@ function CommitteeCard({
   const logoSrc = COMMITTEE_LOGO_BY_CODE[committee.code];
   const responsiveSpan = isLast ? `sm:col-span-2 ${layout.span}` : layout.span;
 
-  // Mobile & Tablet (< 1024px): crisp one-shot fade-rise with cards always facing forward
+  const tags = (
+    committee.activityTags && committee.activityTags.length > 0
+      ? committee.activityTags
+      : getCommitteeHubMeta(committee.code)?.activityTags ?? []
+  ).slice(0, 2);
+
+  const activeProjects = committee.activeProjectCount ?? 0;
+  const avatars = (committee.memberAvatars ?? []).slice(0, 3);
+  const overflowMembers = Math.max(0, committee.memberCount - avatars.length);
+
+  // Subtle face-up entrance on scroll across all viewports (no back-face flip delay)
   useEffect(() => {
     const outer = outerRef.current;
-    const flip = flipRef.current;
-    if (!outer || !flip) return;
+    if (!outer) return;
 
     if (isReduced) {
-      gsap.set(flip, { rotateY: 0 });
       gsap.set(outer, { y: 0, opacity: 1 });
       return;
     }
 
-    const mm = gsap.matchMedia();
-    mm.add("(max-width: 1023px)", () => {
-      gsap.set(flip, { rotateY: 0 });
-      const rect = outer.getBoundingClientRect();
-      if (rect.top < window.innerHeight * 0.92) {
-        gsap.set(outer, { y: 0, opacity: 1 });
-        return;
+    const rect = outer.getBoundingClientRect();
+    if (rect.top < window.innerHeight * 0.94) {
+      gsap.set(outer, { y: 0, opacity: 1 });
+      return;
+    }
+
+    const tween = gsap.fromTo(
+      outer,
+      { y: 18, opacity: 0 },
+      {
+        y: 0,
+        opacity: 1,
+        duration: 0.45,
+        delay: (index % 3) * 0.04,
+        ease: "power2.out",
+        scrollTrigger: {
+          trigger: outer,
+          start: "top 94%",
+          once: true,
+        },
       }
+    );
 
-      gsap.fromTo(
-        outer,
-        { y: 20, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.48,
-          ease: "power2.out",
-          scrollTrigger: {
-            trigger: outer,
-            start: "top 92%",
-            once: true,
-          },
-        }
-      );
-    });
-
-    return () => mm.revert();
+    return () => {
+      tween.scrollTrigger?.kill();
+      tween.kill();
+    };
   }, [index, isReduced]);
 
-  // Cursor inward pressure-bend 3D tilt (weighted 6.5deg ceiling, cached rect + rAF-batched)
+  // Cursor inward pressure-bend 3D tilt (6.5deg ceiling, cached rect + rAF-batched)
   useEffect(() => {
     const tilt = tiltRef.current;
     const glow = pressureGlowRef.current;
@@ -229,149 +234,205 @@ function CommitteeCard({
     ? "radial-gradient(240px circle at var(--px, 50%) var(--py, 50%), rgba(226,193,116,0.18), transparent 68%)"
     : "radial-gradient(240px circle at var(--px, 50%) var(--py, 50%), rgba(10,21,48,0.1), transparent 68%)";
 
+  const avatarRingClass =
+    layout.surface === "night"
+      ? "border-night-950 bg-night-800 text-ink-light"
+      : layout.surface === "cobalt"
+        ? "border-cobalt-500 bg-night-950 text-ink-light"
+        : "border-day-white bg-day-100 text-ink-dark";
+
   return (
     <div ref={outerRef} className={`${responsiveSpan} [perspective:1100px]`}>
       <div
         ref={tiltRef}
-        className="h-full min-h-[244px] lg:min-h-[214px] xl:min-h-[242px] [transform-style:preserve-3d] will-change-transform"
+        className="h-full min-h-[256px] lg:min-h-[236px] xl:min-h-[258px] will-change-transform"
       >
-        <div
-          ref={(el) => {
-            flipRef.current = el;
-            onRegisterFlip(index, el);
-          }}
-          className="relative h-full min-h-[244px] lg:min-h-[214px] xl:min-h-[242px] [transform-style:preserve-3d] will-change-transform"
+        <Link
+          href={`/team?committee=${encodeURIComponent(committee.code)}`}
+          className={`btn-sweep group relative flex h-full min-h-[256px] flex-col justify-between overflow-hidden rounded-[2px] border p-6 transition-[border-color,box-shadow] duration-300 lg:min-h-[236px] lg:p-5 xl:min-h-[258px] xl:p-6 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cobalt-500 ${SURFACE_CLASSES[layout.surface]}`}
         >
-          {/* BACK FACE (logo only, visible as the card enters on desktop before flipping) */}
-          <div
-            aria-hidden="true"
-            className={`absolute inset-0 flex items-center justify-center rounded-[2px] border p-8 [backface-visibility:hidden] [transform:rotateY(180deg)] ${SURFACE_CLASSES[layout.surface]}`}
-          >
-            {logoSrc ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={logoSrc}
-                alt=""
-                className="h-14 w-auto max-w-[220px] object-contain sm:h-16"
-              />
-            ) : (
-              <span className="font-mono text-lg font-bold tracking-[0.1em]">
-                CAI | {committee.code}
+          {!isReduced && (
+            <div
+              ref={pressureGlowRef}
+              aria-hidden="true"
+              style={{ background: pressureGradient, opacity: 0 }}
+              className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-300"
+            />
+          )}
+
+          {/* Header band: Transparent logo + chapter index + arrow */}
+          <div className="relative z-10 flex items-start justify-between gap-2.5 xl:gap-4">
+            <div className="min-w-0 flex-1">
+              {logoSrc ? (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={logoSrc}
+                    alt={`CAI ${committee.code} committee logo`}
+                    className={`h-10 w-auto object-contain object-left sm:h-11 xl:h-11 ${
+                      layout.span === "lg:col-span-3"
+                        ? "max-w-[140px] lg:h-8 lg:max-w-[112px] xl:h-10 xl:max-w-[155px]"
+                        : "max-w-[190px] lg:h-10"
+                    }`}
+                  />
+                  <span className="sr-only">CAI | {committee.code}</span>
+                </>
+              ) : (
+                <span
+                  className={`font-mono text-xs font-semibold tracking-[0.06em] ${
+                    layout.surface === "night"
+                      ? "text-gold-400"
+                      : layout.surface === "cobalt"
+                        ? "text-corona"
+                        : "text-gold-700"
+                  }`}
+                >
+                  CAI | {committee.code}
+                </span>
+              )}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <span
+                className={`font-mono text-[11px] font-medium ${
+                  isDarkCell ? "text-ink-light/65" : "text-ink-dark-muted/80"
+                }`}
+              >
+                {String(index + 1).padStart(2, "0")}
               </span>
+              <ArrowUpRight
+                size={16}
+                weight="bold"
+                className={`transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
+                  isDarkCell ? "text-ink-light/85" : "text-ink-dark-muted"
+                }`}
+              />
+            </div>
+          </div>
+
+          {/* Body band: Title + subtitle + description + activity tags */}
+          <div className="relative z-10 mt-5 lg:mt-4 xl:mt-5">
+            <h3 className="text-xl font-bold tracking-tight lg:text-lg xl:text-xl">
+              {committee.name}
+              {committee.subtitle.toLowerCase() !== committee.name.toLowerCase() && (
+                <span
+                  className={`ml-2 text-sm font-medium ${
+                    isDarkCell ? "text-ink-light/80" : "text-ink-dark-muted"
+                  }`}
+                >
+                  ({committee.subtitle})
+                </span>
+              )}
+            </h3>
+            <p
+              className={`mt-2 text-sm leading-relaxed lg:mt-1.5 lg:text-[13px] xl:mt-2 xl:text-sm ${
+                isDarkCell ? "text-ink-light/85" : "text-ink-dark-muted"
+              }`}
+            >
+              {committee.description}
+            </p>
+
+            {tags.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className={`rounded-[2px] border px-2 py-0.5 font-mono text-[10px] font-medium ${
+                      isDarkCell
+                        ? "border-ink-light/20 bg-ink-light/8 text-ink-light/90"
+                        : "border-ink-dark/12 bg-day-100/80 text-ink-dark-muted"
+                    }`}
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
             )}
           </div>
 
-          {/* FRONT FACE (always legible, zero wipe-bar occlusion) */}
-          <Link
-            href={`/team?committee=${encodeURIComponent(committee.code)}`}
-            className={`btn-sweep group relative flex h-full min-h-[244px] flex-col justify-between overflow-hidden rounded-[2px] border p-6 transition-[border-color,box-shadow] duration-300 lg:min-h-[214px] lg:p-5 xl:min-h-[242px] xl:p-6 [backface-visibility:hidden] [transform:rotateY(0deg)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cobalt-500 ${SURFACE_CLASSES[layout.surface]}`}
+          {/* Footer micro-states: active project count + member avatar stack / open intake */}
+          <div
+            className={`relative z-10 mt-5 flex items-center justify-between gap-3 border-t pt-3 font-mono text-[11px] lg:mt-4 lg:pt-2.5 xl:mt-5 xl:pt-3 ${
+              isDarkCell
+                ? "border-ink-light/16 text-ink-light/85"
+                : "border-ink-dark/12 text-ink-dark-muted"
+            }`}
           >
-            {!isReduced && (
-              <div
-                ref={pressureGlowRef}
-                aria-hidden="true"
-                style={{ background: pressureGradient, opacity: 0 }}
-                className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-300"
-              />
-            )}
+            <span className="truncate font-medium">
+              {activeProjects > 0
+                ? `${activeProjects} active ${activeProjects === 1 ? "build" : "builds"}`
+                : "Open for builds"}
+            </span>
 
-            {/* Header band: Transparent logo + chapter index + arrow */}
-            <div className="relative z-10 flex items-start justify-between gap-2.5 xl:gap-4">
-              <div className="min-w-0 flex-1">
-                {logoSrc ? (
-                  <>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={logoSrc}
-                      alt={`CAI ${committee.code} committee logo`}
-                      className={`h-10 w-auto object-contain object-left sm:h-11 xl:h-11 ${
-                        layout.span === "lg:col-span-3"
-                          ? "max-w-[140px] lg:h-8 lg:max-w-[112px] xl:h-10 xl:max-w-[155px]"
-                          : "max-w-[190px] lg:h-10"
-                      }`}
-                    />
-                    <span className="sr-only">CAI | {committee.code}</span>
-                  </>
-                ) : (
-                  <span
-                    className={`font-mono text-xs font-semibold tracking-[0.06em] ${
-                      layout.surface === "night"
-                        ? "text-gold-400"
-                        : layout.surface === "cobalt"
-                          ? "text-corona"
-                          : "text-gold-700"
-                    }`}
-                  >
-                    CAI | {committee.code}
-                  </span>
-                )}
-              </div>
-
+            {committee.memberCount > 0 ? (
               <div className="flex shrink-0 items-center gap-2">
+                {avatars.length > 0 && (
+                  <div className="flex -space-x-1.5">
+                    {avatars.map((avatar) => (
+                      <span
+                        key={avatar.id}
+                        title={avatar.fullName}
+                        className={`inline-flex h-6 w-6 items-center justify-center overflow-hidden rounded-full border text-[9px] font-bold ${avatarRingClass}`}
+                      >
+                        {avatar.colorUrl ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={avatar.colorUrl}
+                            alt={avatar.fullName}
+                            className="h-full w-full object-cover object-top"
+                          />
+                        ) : (
+                          <span aria-hidden="true">{extractInitials(avatar.fullName)}</span>
+                        )}
+                      </span>
+                    ))}
+                    {overflowMembers > 0 && (
+                      <span
+                        className={`inline-flex h-6 w-6 items-center justify-center rounded-full border text-[9px] font-semibold ${avatarRingClass}`}
+                      >
+                        +{overflowMembers}
+                      </span>
+                    )}
+                  </div>
+                )}
+                <span>
+                  {committee.memberCount}{" "}
+                  {committee.memberCount === 1 ? "member" : "members"}
+                </span>
+              </div>
+            ) : (
+              <div className="flex shrink-0 items-center gap-1.5">
                 <span
-                  className={`font-mono text-[11px] font-medium ${
-                    isDarkCell ? "text-ink-light/60" : "text-ink-dark-muted/75"
+                  aria-hidden="true"
+                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full border border-dashed text-[10px] ${
+                    isDarkCell
+                      ? "border-gold-400/55 text-gold-400"
+                      : "border-gold-700/45 text-gold-700"
                   }`}
                 >
-                  {String(index + 1).padStart(2, "0")}
+                  +
                 </span>
-                <ArrowUpRight
-                  size={16}
-                  weight="bold"
-                  className={`transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
-                    isDarkCell ? "text-ink-light/85" : "text-ink-dark-muted"
-                  }`}
-                />
+                <span
+                  className={
+                    layout.surface === "night"
+                      ? "text-gold-400"
+                      : layout.surface === "cobalt"
+                        ? "text-corona"
+                        : "text-gold-700"
+                  }
+                >
+                  Open intake
+                </span>
               </div>
-            </div>
-
-            {/* Body band: Title + subtitle + description */}
-            <div className="relative z-10 mt-6 lg:mt-4 xl:mt-6">
-              <h3 className="text-xl font-bold tracking-tight lg:text-lg xl:text-xl">
-                {committee.name}
-                {committee.subtitle.toLowerCase() !== committee.name.toLowerCase() && (
-                  <span
-                    className={`ml-2 text-sm font-medium ${
-                      isDarkCell ? "text-ink-light/80" : "text-ink-dark-muted"
-                    }`}
-                  >
-                    ({committee.subtitle})
-                  </span>
-                )}
-              </h3>
-              <p
-                className={`mt-2 text-sm leading-relaxed lg:mt-1.5 lg:text-[13px] xl:mt-2 xl:text-sm ${
-                  isDarkCell ? "text-ink-light/85" : "text-ink-dark-muted"
-                }`}
-              >
-                {committee.description}
-              </p>
-            </div>
-
-            {/* Footer band */}
-            <div
-              className={`relative z-10 mt-6 border-t pt-3 font-mono text-xs lg:mt-4 lg:pt-2.5 xl:mt-6 xl:pt-3 ${
-                isDarkCell
-                  ? "border-ink-light/16 text-ink-light/80"
-                  : "border-ink-dark/12 text-ink-dark-muted"
-              }`}
-            >
-              <p>
-                {committee.memberCount > 0
-                  ? `${committee.memberCount} ${committee.memberCount === 1 ? "member" : "members"}`
-                  : `Explore CAI | ${committee.code}`}
-              </p>
-            </div>
-          </Link>
-        </div>
+            )}
+          </div>
+        </Link>
       </div>
     </div>
   );
 }
 
 export function CommitteesSection({ committees }: { committees: PublicCommittee[] }) {
-  const sectionRef = useRef<HTMLElement | null>(null);
-  const flipRefs = useRef<(HTMLDivElement | null)[]>([]);
   const reduced = useReducedMotion();
   const mounted = useSyncExternalStore(
     emptySubscribe,
@@ -388,76 +449,13 @@ export function CommitteesSection({ committees }: { committees: PublicCommittee[
     return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
   });
 
-  const handleRegisterFlip = (index: number, el: HTMLDivElement | null) => {
-    flipRefs.current[index] = el;
-  };
-
-  // Desktop (>= 1024px): crisp pinned flip timeline (scrub 0.25) with clean readable hold
-  useEffect(() => {
-    const section = sectionRef.current;
-    if (!section || isReduced) return;
-
-    const mm = gsap.matchMedia();
-    mm.add("(min-width: 1024px)", () => {
-      const unregisterSnap = registerSnapProvider("committees", () => {
-        const rect = section.getBoundingClientRect();
-        const sectionTop = rect.top + window.scrollY;
-        const scrollable = Math.max(1, section.offsetHeight - window.innerHeight);
-        return [Math.round(sectionTop + 0.72 * scrollable)];
-      });
-
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          trigger: section,
-          start: "top top",
-          end: "bottom bottom",
-          scrub: 0.25,
-          invalidateOnRefresh: true,
-        },
-      });
-
-      const stagger = 0.055;
-      const flipDuration = 0.28;
-
-      ordered.forEach((_committee, idx) => {
-        const flip = flipRefs.current[idx];
-        if (!flip) return;
-        tl.fromTo(
-          flip,
-          { rotateY: 180 },
-          { rotateY: 0, duration: flipDuration, ease: "power2.inOut" },
-          idx * stagger
-        );
-      });
-
-      // Readable hold buffer (0.62..1.00) so all 7 cards rest fully open before unsticking
-      tl.to({}, { duration: 0.38 }, 0.62);
-
-      return () => {
-        unregisterSnap();
-      };
-    });
-
-    return () => mm.revert();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isReduced, ordered.length]);
-
   return (
     <section
       id="committees"
-      ref={sectionRef}
       data-theme="day"
-      className={`relative border-t border-ink-dark/10 bg-day-100 text-ink-dark ${
-        isReduced ? "py-20 sm:py-24 lg:py-28" : "py-20 sm:py-24 lg:min-h-[200dvh] lg:py-0"
-      }`}
+      className="relative border-t border-ink-dark/10 bg-day-100 py-20 text-ink-dark sm:py-24"
     >
-      <div
-        className={`mx-auto w-full max-w-[1320px] px-4 sm:px-8 ${
-          isReduced
-            ? ""
-            : "lg:sticky lg:top-0 lg:flex lg:min-h-[100dvh] lg:flex-col lg:justify-center lg:py-8 xl:py-12"
-        }`}
-      >
+      <div className="mx-auto w-full max-w-[1320px] px-4 sm:px-8">
         <div className="max-w-2xl">
           <p className="font-mono text-xs tracking-[0.08em] text-gold-700 uppercase">
             Student Chapters
@@ -474,7 +472,7 @@ export function CommitteesSection({ committees }: { committees: PublicCommittee[
           </p>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:mt-7 lg:grid-cols-12 xl:mt-9">
+        <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:mt-8 lg:grid-cols-12 xl:mt-9">
           {ordered.map((committee, idx) => (
             <CommitteeCard
               key={committee.id}
@@ -482,12 +480,11 @@ export function CommitteesSection({ committees }: { committees: PublicCommittee[
               index={idx}
               isLast={idx === ordered.length - 1}
               isReduced={isReduced}
-              onRegisterFlip={handleRegisterFlip}
             />
           ))}
         </div>
 
-        <div className="mt-9 flex flex-col items-start justify-between gap-4 border-t border-ink-dark/12 pt-5 sm:flex-row sm:items-center lg:mt-6 lg:pt-4 xl:mt-8 xl:pt-5">
+        <div className="mt-9 flex flex-col items-start justify-between gap-4 border-t border-ink-dark/12 pt-5 sm:flex-row sm:items-center lg:mt-7 lg:pt-5">
           <p className="text-sm text-ink-dark-muted">
             Student membership intake is open across all seven tracks.
           </p>

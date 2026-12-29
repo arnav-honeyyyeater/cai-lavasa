@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { List, X, ArrowUpRight } from "@phosphor-icons/react";
+import { List, MagnifyingGlass, X, ArrowUpRight } from "@phosphor-icons/react";
+import { openAskCaiConsole } from "@/components/ask/AskCaiConsole";
 import { NAV_ITEMS, SITE_INFO } from "@/content/site";
 import { useIntroPhase } from "@/lib/intro-phase";
 import { acquireScrollLock } from "@/lib/smooth-scroll";
@@ -93,6 +94,8 @@ export function SiteHeader({
   const hiddenDuringSky = syncWithIntro && introPhase === "sky";
 
   const isNavActive = (href: string) => {
+    if (href === "/projects") return pathname === "/projects" || pathname.startsWith("/projects/");
+    if (href === "/events") return pathname === "/events" || pathname.startsWith("/events/");
     if (href === "/tools") return pathname === "/tools" || pathname.startsWith("/tools/");
     if (href === "/#news") return pathname === "/news" || pathname.startsWith("/news/");
     if (href === "/#people") return pathname === "/team" || pathname.startsWith("/team/");
@@ -117,10 +120,10 @@ export function SiteHeader({
             : "translate-y-0 opacity-100 transition-all duration-700"
         }`}
       >
-        <div className="mx-auto flex h-full max-w-[1320px] items-center justify-between px-4 sm:px-8">
+        <div className="mx-auto flex h-full max-w-[1320px] items-center justify-between gap-3 px-4 sm:px-6 xl:px-8">
           <Link
             href="/"
-            className="inline-flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-500"
+            className="inline-flex shrink-0 items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-500"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -133,7 +136,7 @@ export function SiteHeader({
             </span>
           </Link>
 
-          <nav aria-label="Primary navigation" className="hidden items-center gap-6 lg:flex">
+          <nav aria-label="Primary navigation" className="hidden items-center lg:flex lg:gap-3 xl:gap-5">
             {NAV_ITEMS.map((item) => {
               const active = isNavActive(item.href);
               const toneClass = active
@@ -148,18 +151,34 @@ export function SiteHeader({
                   key={item.href}
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`whitespace-nowrap text-xs font-semibold tracking-[0.08em] uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-500 ${toneClass}`}
+                  className={`whitespace-nowrap text-[11px] font-semibold tracking-[0.05em] uppercase transition-colors xl:text-xs xl:tracking-[0.08em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-500 ${toneClass}`}
                 >
                   {item.label}
                 </Link>
               );
             })}
+            <button
+              type="button"
+              onClick={() => openAskCaiConsole()}
+              aria-label="Open Ask CAI console (Cmd+K)"
+              className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[2px] border px-2.5 text-[11px] font-semibold tracking-[0.05em] uppercase whitespace-nowrap transition-colors xl:h-9 xl:px-3 xl:text-xs xl:tracking-[0.06em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-500 ${
+                isDay && !atTop
+                  ? "border-ink-dark/20 bg-day-white/85 text-ink-dark hover:border-cobalt-500 hover:text-cobalt-500"
+                  : "border-ink-light/22 bg-night-900/70 text-ink-light hover:border-gold-400 hover:text-gold-400"
+              }`}
+            >
+              <MagnifyingGlass size={13} weight="bold" aria-hidden="true" />
+              <span>Ask CAI</span>
+              <kbd className="rounded-[2px] border border-current/25 px-1 py-0.5 font-mono text-[10px] leading-none opacity-85">
+                Cmd+K
+              </kbd>
+            </button>
             <Link
               href="/register"
               aria-current={isRegisterActive ? "page" : undefined}
               data-tone={isDay && !atTop ? "day" : "night"}
               data-variant="primary"
-              className="btn-eclipse inline-flex h-9 items-center gap-1.5 rounded-[2px] px-4 text-xs font-semibold tracking-[0.08em] uppercase whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-500"
+              className="btn-eclipse inline-flex h-8 items-center gap-1.5 rounded-[2px] px-3 text-[11px] font-semibold tracking-[0.06em] uppercase whitespace-nowrap xl:h-9 xl:px-4 xl:text-xs xl:tracking-[0.08em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-500"
             >
               <span className="be-sweep" aria-hidden="true" />
               <span
@@ -173,20 +192,35 @@ export function SiteHeader({
             </Link>
           </nav>
 
-          <button
-            ref={menuBtnRef}
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            aria-label="Open navigation menu"
-            aria-expanded={drawerOpen}
-            className={`inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[2px] border lg:hidden ${
-              isDay && !atTop
-                ? "border-ink-dark/20 text-ink-dark hover:border-ink-dark"
-                : "border-ink-light/20 text-ink-light hover:border-gold-400"
-            }`}
-          >
-            <List size={20} weight="bold" />
-          </button>
+          <div className="flex items-center gap-2 lg:hidden">
+            <button
+              type="button"
+              onClick={() => openAskCaiConsole()}
+              aria-label="Open Ask CAI console (Cmd+K)"
+              className={`inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-[2px] border px-2.5 text-xs font-semibold tracking-[0.06em] uppercase ${
+                isDay && !atTop
+                  ? "border-ink-dark/20 text-ink-dark hover:border-ink-dark"
+                  : "border-ink-light/20 text-ink-light hover:border-gold-400"
+              }`}
+            >
+              <MagnifyingGlass size={15} weight="bold" aria-hidden="true" />
+              <span>Ask CAI</span>
+            </button>
+            <button
+              ref={menuBtnRef}
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Open navigation menu"
+              aria-expanded={drawerOpen}
+              className={`inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-[2px] border ${
+                isDay && !atTop
+                  ? "border-ink-dark/20 text-ink-dark hover:border-ink-dark"
+                  : "border-ink-light/20 text-ink-light hover:border-gold-400"
+              }`}
+            >
+              <List size={20} weight="bold" />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -242,17 +276,30 @@ export function SiteHeader({
                 </Link>
               );
             })}
-            <Link
-              href="/register"
-              aria-current={isRegisterActive ? "page" : undefined}
-              onClick={() => setDrawerOpen(false)}
-              className={`mt-2 inline-flex w-fit items-center gap-2 rounded-[2px] px-5 py-3 text-sm font-semibold tracking-[0.08em] text-night-950 uppercase hover:bg-gold-400 ${
-                isRegisterActive ? "bg-gold-400 underline underline-offset-4" : "bg-gold-500"
-              }`}
-            >
-              Join CAI Lavasa
-              <ArrowUpRight size={15} weight="bold" />
-            </Link>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  openAskCaiConsole();
+                }}
+                className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-[2px] border border-gold-400/45 bg-night-900 px-4 py-3 text-sm font-semibold tracking-[0.08em] text-gold-400 uppercase hover:border-gold-400"
+              >
+                <MagnifyingGlass size={15} weight="bold" />
+                Ask CAI (Cmd+K)
+              </button>
+              <Link
+                href="/register"
+                aria-current={isRegisterActive ? "page" : undefined}
+                onClick={() => setDrawerOpen(false)}
+                className={`inline-flex w-fit items-center gap-2 rounded-[2px] px-5 py-3 text-sm font-semibold tracking-[0.08em] text-night-950 uppercase hover:bg-gold-400 ${
+                  isRegisterActive ? "bg-gold-400 underline underline-offset-4" : "bg-gold-500"
+                }`}
+              >
+                Join CAI Lavasa
+                <ArrowUpRight size={15} weight="bold" />
+              </Link>
+            </div>
           </nav>
 
           <p className="font-mono text-xs text-ink-light-muted">

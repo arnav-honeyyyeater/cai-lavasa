@@ -5,11 +5,15 @@ import { ensureInitialized } from "@/db/seed";
 import {
   attendanceRecords,
   attendanceSessions,
+  departmentPlaybooks,
   eventPhotos,
+  eventRsvps,
+  events,
   memberRegistrations,
   newsItems,
   newsletterIssues,
   newsletterSubscribers,
+  projects,
   registrationSettings,
   teamMembers,
 } from "@/db/schema";
@@ -32,6 +36,7 @@ export async function GET(req: NextRequest) {
       ops: null,
       editorial: null,
       directory: null,
+      playbooks: null,
     });
   }
 
@@ -40,6 +45,7 @@ export async function GET(req: NextRequest) {
   const role = auth.user.role;
   const canOps = role === "root" || role === "documentation";
   const canEdit = role === "root" || role === "newsletter";
+  const canPlaybooks = canOps || canEdit;
   const isRoot = role === "root";
 
   const [
@@ -54,6 +60,13 @@ export async function GET(req: NextRequest) {
     subCountRows,
     teamCountRows,
     photoCountRows,
+    publishedProjectsRows,
+    totalProjectsRows,
+    publishedEventsRows,
+    totalEventsRows,
+    confirmedRsvpRows,
+    publishedPlaybooksRows,
+    totalPlaybooksRows,
   ] = await Promise.all([
     canOps
       ? db
@@ -109,6 +122,35 @@ export async function GET(req: NextRequest) {
       : Promise.resolve([{ n: 0 }]),
     isRoot ? db.select({ n: count() }).from(teamMembers) : Promise.resolve([{ n: 0 }]),
     isRoot ? db.select({ n: count() }).from(eventPhotos) : Promise.resolve([{ n: 0 }]),
+    canOps
+      ? db
+          .select({ n: count() })
+          .from(projects)
+          .where(eq(projects.published, true))
+      : Promise.resolve([{ n: 0 }]),
+    canOps ? db.select({ n: count() }).from(projects) : Promise.resolve([{ n: 0 }]),
+    canOps
+      ? db
+          .select({ n: count() })
+          .from(events)
+          .where(eq(events.published, true))
+      : Promise.resolve([{ n: 0 }]),
+    canOps ? db.select({ n: count() }).from(events) : Promise.resolve([{ n: 0 }]),
+    canOps
+      ? db
+          .select({ n: count() })
+          .from(eventRsvps)
+          .where(eq(eventRsvps.status, "confirmed"))
+      : Promise.resolve([{ n: 0 }]),
+    canPlaybooks
+      ? db
+          .select({ n: count() })
+          .from(departmentPlaybooks)
+          .where(eq(departmentPlaybooks.published, true))
+      : Promise.resolve([{ n: 0 }]),
+    canPlaybooks
+      ? db.select({ n: count() }).from(departmentPlaybooks)
+      : Promise.resolve([{ n: 0 }]),
   ]);
 
   let todayMarkedCount = 0;
@@ -137,6 +179,11 @@ export async function GET(req: NextRequest) {
           totalRegistrations: totalRegRows[0]?.n ?? 0,
           queuedOrFailedEmails: queuedEmailRows[0]?.n ?? 0,
           registrationSettings: settingsRows[0] ?? null,
+          publishedProjectsCount: publishedProjectsRows[0]?.n ?? 0,
+          totalProjectsCount: totalProjectsRows[0]?.n ?? 0,
+          publishedEventsCount: publishedEventsRows[0]?.n ?? 0,
+          totalEventsCount: totalEventsRows[0]?.n ?? 0,
+          confirmedRsvpsCount: confirmedRsvpRows[0]?.n ?? 0,
         }
       : null,
     editorial: canEdit
@@ -144,6 +191,12 @@ export async function GET(req: NextRequest) {
           publishedNewsCount: newsCountRows[0]?.n ?? 0,
           publishedIssuesCount: issueCountRows[0]?.n ?? 0,
           subscriberCount: subCountRows[0]?.n ?? 0,
+        }
+      : null,
+    playbooks: canPlaybooks
+      ? {
+          publishedCount: publishedPlaybooksRows[0]?.n ?? 0,
+          totalCount: totalPlaybooksRows[0]?.n ?? 0,
         }
       : null,
     directory: isRoot

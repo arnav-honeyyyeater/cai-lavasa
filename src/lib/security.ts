@@ -67,6 +67,22 @@ export async function isRateLimited(
   return (rows[0]?.count ?? 0) >= maxFailures;
 }
 
+/** Rate limiter counting ALL attempts in the window regardless of `succeeded` (for public API endpoints). */
+export async function isRequestRateLimited(
+  identifier: string,
+  maxRequests = 30,
+  windowMinutes = 10
+): Promise<boolean> {
+  await ensureSchema();
+  const db = getDb();
+  const since = new Date(Date.now() - windowMinutes * 60_000);
+  const rows = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(loginAttempts)
+    .where(and(eq(loginAttempts.identifier, identifier), gt(loginAttempts.attemptedAt, since)));
+  return (rows[0]?.count ?? 0) >= maxRequests;
+}
+
 export async function recordAttempt(identifier: string, succeeded: boolean): Promise<void> {
   await ensureSchema();
   const db = getDb();

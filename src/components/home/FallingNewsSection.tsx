@@ -14,6 +14,7 @@ export interface PublicNewsItem {
   id: string;
   title: string;
   summary: string;
+  bodyMarkdown?: string | null;
   category: string;
   sourceLabel: string;
   sourceType?: string;
@@ -38,6 +39,15 @@ function formatDate(iso: string): string {
   } catch {
     return "";
   }
+}
+
+function safeExternalUrl(url: string | null): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
+    return trimmed;
+  }
+  return null;
 }
 
 export function FallingNewsSection({ items }: FallingNewsSectionProps) {
@@ -96,6 +106,7 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
   const recentLedger = liveItems.filter((i) => i.id !== latest?.id).slice(0, 3);
   const isIg = latest ? latest.sourceType === "instagram" || latest.sourceLabel.startsWith("@") : false;
   const isApiMedia = Boolean(latest?.coverUrl?.startsWith("/api/media/"));
+  const latestExternalHref = latest ? safeExternalUrl(latest.externalUrl) : null;
 
   return (
     <Section id="news" theme="day" surface="base" className="border-t border-ink-dark/10">
@@ -110,12 +121,12 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
 
           <p className="mt-4 max-w-[48ch] text-base leading-relaxed text-ink-dark-muted">
             Campus announcements and live updates from {SITE_INFO.instagramHandle}. Open the
-            interactive newsroom to toss, arrange, and explore every dispatch.
+            newsroom to read full dispatches on-site and browse the complete archive.
           </p>
 
           <div className="mt-7 flex flex-wrap items-center gap-3">
             <Button href="/news" variant="primary" tone="day">
-              Explore interactive news
+              Open news &amp; dispatches
               <ArrowUpRight size={14} weight="bold" />
             </Button>
             <Button href={SITE_INFO.instagramUrl} external variant="secondary" tone="day">
@@ -127,7 +138,7 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
 
           <p className="mt-5 font-mono text-xs text-ink-dark-muted">
             {liveItems.length} published {liveItems.length === 1 ? "dispatch" : "dispatches"} ·
-            Playable newsroom &amp; full archive
+            On-site reader &amp; full archive
           </p>
 
           {recentLedger.length > 0 && (
@@ -136,10 +147,12 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
                 More recent dispatches
               </p>
               <ul className="mt-3 divide-y divide-ink-dark/10">
-                {recentLedger.map((item) => {
-                  const external = Boolean(item.externalUrl);
-                  const rowContent = (
-                    <>
+                {recentLedger.map((item) => (
+                  <li key={item.id}>
+                    <Link
+                      href={`/news?dispatch=${encodeURIComponent(item.id)}`}
+                      className="group -mx-2 flex items-start justify-between gap-3 rounded-[2px] px-2 py-3 transition-colors hover:bg-day-100/80"
+                    >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-ink-dark-muted">
                           <span className="font-semibold text-gold-700">{item.category}</span>
@@ -155,31 +168,9 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
                         weight="bold"
                         className="mt-1 shrink-0 text-ink-dark-muted transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-cobalt-700"
                       />
-                    </>
-                  );
-
-                  return (
-                    <li key={item.id}>
-                      {external ? (
-                        <a
-                          href={item.externalUrl!}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="group -mx-2 flex items-start justify-between gap-3 rounded-[2px] px-2 py-3 transition-colors hover:bg-day-100/80"
-                        >
-                          {rowContent}
-                        </a>
-                      ) : (
-                        <Link
-                          href="/news"
-                          className="group -mx-2 flex items-start justify-between gap-3 rounded-[2px] px-2 py-3 transition-colors hover:bg-day-100/80"
-                        >
-                          {rowContent}
-                        </Link>
-                      )}
-                    </li>
-                  );
-                })}
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </div>
           )}
@@ -251,17 +242,26 @@ export function FallingNewsSection({ items }: FallingNewsSectionProps) {
                     {isIg && <InstagramLogo size={14} weight="bold" className="text-cobalt-700" />}
                     {latest.sourceLabel}
                   </span>
-                  {latest.externalUrl && (
-                    <a
-                      href={latest.externalUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-cobalt-700 hover:underline"
+                  <div className="flex items-center gap-4">
+                    <Link
+                      href={`/news?dispatch=${encodeURIComponent(latest.id)}`}
+                      className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-ink-dark hover:text-cobalt-700 hover:underline"
                     >
-                      {isIg ? "Open post" : "Read"}
+                      Read dispatch
                       <ArrowUpRight size={13} weight="bold" />
-                    </a>
-                  )}
+                    </Link>
+                    {latestExternalHref && (
+                      <a
+                        href={latestExternalHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-cobalt-700 hover:underline"
+                      >
+                        {isIg ? "Open post" : "Source"}
+                        <ArrowUpRight size={13} weight="bold" />
+                      </a>
+                    )}
+                  </div>
                 </div>
               </article>
             </ScrollReveal>

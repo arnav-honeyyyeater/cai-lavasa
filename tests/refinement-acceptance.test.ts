@@ -88,12 +88,44 @@ describe("Refinement plan static R5 & hydration guardrails", () => {
     }
   });
 
-  it("enforces scroll physics and visual craft guardrails on homepage components", () => {
+  it("enforces R1 scroll physics, 180dvh hero, face-up committees, restored pinned team glide with rubberbanding, and no global Snap", () => {
     const hero = readRepoFile("src/components/home/HeroOrbGoals.tsx");
     expect(hero).not.toContain("dispatchSmoothGlide");
     expect(hero).not.toContain("isExitingSlide3");
-    expect(hero).toContain("registerScrollInterceptor");
     expect(hero).not.toContain("registerSnapProvider");
+    expect(hero).not.toContain("MANY MORE");
+    expect(hero).not.toContain("buildDepthLoopSlots");
+    expect(hero).not.toContain("computeDepthLoopPhotoFrame");
+    expect(hero).not.toContain("syncHeaderTheme");
+    expect(hero).not.toMatch(/dataset\.theme\s*=\s*["']day["']/);
+    expect(hero).not.toMatch(/pointer-events-none[^`]*\$\{[^}]*isOpen[^}]*pointer-events-auto/);
+    expect(hero).toMatch(/desktopHeightDvh\s*=\s*180/);
+    expect(hero).toContain("useState<string | null>(null)");
+    expect(hero).toContain('registerScrollInterceptor("hero-stage2-detent"');
+    expect(hero).toContain("rubberband");
+    expect(hero).toContain("z-50");
+
+    const committees = readRepoFile("src/components/home/CommitteesSection.tsx");
+    expect(committees).not.toMatch(/min-h-\[200dvh\]/);
+    expect(committees).not.toContain("lg:sticky");
+    expect(committees).not.toContain("registerSnapProvider");
+    expect(committees).not.toContain("rotateY(180deg)");
+
+    const teamPreview = readRepoFile("src/components/home/TeamPreviewSection.tsx");
+    expect(teamPreview).toMatch(/min-h-\[210dvh\]/);
+    expect(teamPreview).toContain("lg:sticky");
+    expect(teamPreview).toContain("ScrollTrigger");
+    expect(teamPreview).toContain('registerScrollInterceptor("team-rubberband-detent"');
+    expect(teamPreview).toContain("rubberband");
+    expect(teamPreview).not.toContain("registerSnapProvider");
+
+    const smoothProvider = readRepoFile("src/components/motion/SmoothScrollProvider.tsx");
+    expect(smoothProvider).not.toContain("lenis/snap");
+    expect(smoothProvider).not.toMatch(/\bnew Snap\b/);
+
+    const smoothLib = readRepoFile("src/lib/smooth-scroll.ts");
+    expect(smoothLib).not.toContain("registerSnapProvider");
+    expect(smoothLib).not.toContain("refreshSnapPoints");
 
     const homeDir = path.resolve(process.cwd(), "src/components/home");
     for (const name of fs.readdirSync(homeDir).filter((n) => n.endsWith(".tsx"))) {
@@ -125,9 +157,23 @@ describe("Refinement plan static R5 & hydration guardrails", () => {
     expect(cursor).toContain("usePathname");
   });
 
-  it("wires team committee deep-links, newsletter subpage props, and register field validation", () => {
+  it("enforces R2 instant /team and /tools navigation and inline Dispatch Reader Drawer on /news", () => {
+    expect(
+      fs.existsSync(path.resolve(process.cwd(), "src/components/team/DirectoryLaptopIntro.tsx"))
+    ).toBe(false);
+    expect(
+      fs.existsSync(path.resolve(process.cwd(), "src/components/tools/ToolsPageTransition.tsx"))
+    ).toBe(false);
+    expect(
+      fs.existsSync(path.resolve(process.cwd(), "src/components/news/InteractiveNewsStage.tsx"))
+    ).toBe(false);
+
     const teamPage = readRepoFile("src/app/team/page.tsx");
     expect(teamPage).toMatch(/committees\s*=\s*\{committees\}/);
+    expect(teamPage).not.toContain("DirectoryLaptopIntro");
+
+    const toolsPage = readRepoFile("src/app/tools/page.tsx");
+    expect(toolsPage).not.toContain("ToolsPageTransition");
 
     const teamGrid = readRepoFile("src/components/team/CadillacTeamGrid.tsx");
     expect(teamGrid).toContain("grid-cols-2");
@@ -147,8 +193,17 @@ describe("Refinement plan static R5 & hydration guardrails", () => {
     expect(homeNews).not.toContain("matter-js");
     expect(homeNews).toContain('href="/news"');
 
+    const newsPage = readRepoFile("src/app/news/page.tsx");
+    expect(newsPage).toContain("initialDispatchId");
+
     const newsArchive = readRepoFile("src/components/news/NewsArchiveGrid.tsx");
-    expect(newsArchive).toContain("InteractiveNewsStage");
+    expect(newsArchive).not.toContain("InteractiveNewsStage");
+    expect(newsArchive).not.toContain("matter-js");
+    expect(newsArchive).toContain('role="dialog"');
+    expect(newsArchive).toContain('aria-modal="true"');
+    expect(newsArchive).toContain("acquireScrollLock");
+    expect(newsArchive).toContain("Escape");
+    expect(newsArchive).toContain("bodyMarkdown");
   });
 });
 
@@ -173,13 +228,18 @@ describe("Public data contracts for refined views", () => {
     expect(t2iMembers.length).toBe(0);
   });
 
-  it("returns expected homepage news, issues, photos, and null for nonexistent issue slug", async () => {
+  it("returns expected homepage news with bodyMarkdown, issues, photos, upcoming events, and null for nonexistent issue slug", async () => {
     const home = await getPublicHomeData();
     expect(home.goals).toHaveLength(5);
     expect(home.news).toHaveLength(6);
     expect(home.news.some((n) => n.coverUrl === null)).toBe(true);
+    expect(home.news.every((n) => Boolean(n.bodyMarkdown && n.bodyMarkdown.trim().length > 0))).toBe(
+      true
+    );
     expect(home.photos).toHaveLength(20);
     expect(home.issues).toHaveLength(2);
+    expect(home.upcomingEvents.length).toBeGreaterThanOrEqual(3);
+    expect(home.featuredProjects.length).toBeGreaterThanOrEqual(5);
 
     const issues = await getPublishedIssues();
     expect(issues.map((i) => i.slug)).toEqual([
